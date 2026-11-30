@@ -1,7 +1,7 @@
 const { wss } = require('#apps/web');
 const { frameName, frameVer, frameID } = require("@nexint/lumina/framework")
 const { getConfig } = require("#functions/core/getConfig");
-const { pluginName, pluginVer } = getConfig("cosmetic/config");
+const { appName, appVer } = getConfig("cosmetic/config");
 const { date } = require('#functions/core/date');
 const { log } = require('#functions/core/log.mjs');
 const WebSocket = require("ws");
@@ -140,7 +140,7 @@ module.exports = {
                     case "info":
                         log.info(`\x1b[36m---------------------- Client ----------------------\x1b[0m`)
                         log.info(`Current clients: ${wss.clients.size}`);
-                        log.info(`Server: ${frameName} v${frameVer} (${pluginName} v${pluginVer}) / Version ID: ${frameID}`)
+                        log.info(`Server: ${frameName} v${frameVer} (${appName} v${appVer}) / Version ID: ${frameID}`)
 
                         await clientAction("info");
 
