@@ -15,7 +15,7 @@ const searchR2Gif = function (category) {
         .map(encodeURIComponent)
         .join('/');
 
-    const url = `https://cdn.nexint.org/${path}`;
+    const url = `https://cdn.nexint.ca/${path}`;
 
     return {
         url,
