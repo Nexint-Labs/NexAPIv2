@@ -1,4 +1,5 @@
 const { S3Client, ListObjectsV2Command } = require('@aws-sdk/client-s3');
+const { log } = require('@nexint/lumina/core/log.mjs');
 
 const r2 = new S3Client({
     region: 'auto',
@@ -59,7 +60,7 @@ const execute = async function () {
         gifs[category] = cache[category];
     }
 
-    console.log(`Cached ${count} GIFs across ${Object.keys(gifs).length} categories.`);
+    log.info(`Cached ${count} GIFs across ${Object.keys(gifs).length} categories.`);
 };
 
 const close = async function () {
