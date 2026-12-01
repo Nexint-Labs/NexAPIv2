@@ -9,57 +9,64 @@ const r2 = new S3Client({
     }
 });
 
-const gifs = new Map();
+const gifs = Object.create(null);
 
 const execute = async function () {
-    const cache = new Map();
-    let token;
+    const cache = Object.create(null);
+
+    let token = undefined;
     let count = 0;
 
-    do {
+    while (true) {
         const response = await r2.send(new ListObjectsV2Command({
             Bucket: 'windspring',
             Prefix: 'gifs/',
             ContinuationToken: token
         }));
 
-        for (const object of response.Contents ?? []) {
-            const key = object.Key;
+        const files = response.Contents || [];
 
-            if (!key || !key.toLowerCase().endsWith('.gif')) {
-                continue;
-            }
+        for (const file of files) {
+            const key = file.Key;
+
+            if (!key) continue;
+            if (!key.toLowerCase().endsWith('.gif')) continue;
 
             const parts = key.split('/');
 
-            if (parts.length < 3) {
-                continue;
-            }
+            if (parts.length < 3) continue;
 
             const category = parts[1];
 
-            if (!cache.has(category)) {
-                cache.set(category, []);
+            if (!cache[category]) {
+                cache[category] = [];
             }
 
-            cache.get(category).push(key);
+            cache[category].push(key);
             count++;
         }
 
         token = response.NextContinuationToken;
-    } while (token);
 
-    gifs.clear();
-
-    for (const [category, files] of cache) {
-        gifs.set(category, files);
+        if (!token) break;
     }
 
-    console.log(`Cached ${count} GIFs across ${gifs.size} categories.`);
+    for (const category of Object.keys(gifs)) {
+        delete gifs[category];
+    }
+
+    for (const category of Object.keys(cache)) {
+        gifs[category] = cache[category];
+    }
+
+    console.log(`Cached ${count} GIFs across ${Object.keys(gifs).length} categories.`);
 };
 
 const close = async function () {
-    gifs.clear();
+    for (const category of Object.keys(gifs)) {
+        delete gifs[category];
+    }
+
     r2.destroy();
 };
 
