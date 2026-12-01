@@ -138,24 +138,6 @@ const delAdvert = async function (name) {
 const getAdvert = async function () {
     try {
         const adverts = await advert.findAll();
-        adverts.push({
-            name: "Tip: Link your Minecraft to Discord to unlock expanded bot features! play.spacelink.cc"
-        })
-        adverts.push({
-            name: "Tip: This bot has an entire currency system! Check it out :P"
-        })
-        adverts.push({
-            name: "Hope you have a good day :)"
-        })
-        adverts.push({
-            name: "Miku Supremacy."
-        })
-        adverts.push({
-            name: "Teto Supremacy."
-        })
-        adverts.push({
-            name: "Neru Supremacy."
-        })
 
         return {
             error: false,
