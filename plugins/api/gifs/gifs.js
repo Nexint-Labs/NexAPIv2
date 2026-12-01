@@ -50,7 +50,7 @@ router.query('/categories', async (req, res) => {
         error: false,
         status: 200,
         title: "GIF Categories",
-        content: [...gifs.keys()].sort(),
+        content: Object.keys(gifs).sort(),
     });
 });
 
