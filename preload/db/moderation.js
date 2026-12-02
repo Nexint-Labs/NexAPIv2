@@ -7,7 +7,7 @@ const modv2 = new Sequelize('database', 'user', 'password', {
     dialect: 'sqlite',
     logging: false,
     // SQLite only
-    storage: 'modv2.sqlite',
+    storage: 'databases/modv2.sqlite',
 });
 
 const moderation = modv2.define('moderation', {

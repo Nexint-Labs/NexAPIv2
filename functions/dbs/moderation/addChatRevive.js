@@ -1,83 +1,15 @@
-
-const { PermissionFlagsBits } = require('discord.js');
 const { Op } = require('sequelize');
 const { chatRevive } = require('#preload/db/moderation');
-const { calcDuration } = require('#functions/discord/helpers/calcDuration');
 
-/**
- * 
- * @param {*} interaction 
- * @param {*} channelId 
- * @param {*} roleId 
- * @param {*} reviveTime 
- * @returns 
- */
 const createChatRevive = async function (
-    interaction,
+    guildId,
     channelId,
     roleId,
-    reviveTime
+    cooldownSeconds
 ) {
     try {
-        const guild = interaction.guild;
-        if (!guild) {
-            return {
-                error: true,
-                desc: 'This feature is only available in servers.'
-            };
-        }
-
-        const channel = await guild.channels.fetch(channelId)
-            .catch(() => null);
-
-        if (!channel || !channel.isTextBased() || !('send' in channel)) {
-            return {
-                error: true,
-                desc: 'That channel does not exist or cannot receive messages.'
-            };
-        }
-
-        const member = await guild.members.fetchMe();
-        const permissions = channel.permissionsFor(member);
-
-        if (!permissions?.has([
-            PermissionFlagsBits.ViewChannel,
-            PermissionFlagsBits.SendMessages
-        ])) {
-            return {
-                error: true,
-                desc: 'I cannot send messages in that channel.'
-            };
-        }
-
-        const role = await guild.roles.fetch(roleId)
-            .catch(() => null);
-
-        if (!role || role.id === guild.id) {
-            return {
-                error: true,
-                desc: 'That is not a valid mentionable role.'
-            };
-        }
-
-        if (!permissions.has(PermissionFlagsBits.MentionEveryone)) {
-            return {
-                error: true,
-                desc: 'I need the Mention Everyone permission to ping the revive role.'
-            };
-        }
-
-        const cooldownSeconds = calcDuration(reviveTime);
-
-        if (cooldownSeconds === null) {
-            return {
-                error: true,
-                desc: 'Invalid duration. Use formats like 30s, 15m, 2h, or 1d (maximum 28 days).'
-            };
-        }
-
         // Preserve the previous cooldown timestamp when editing.
-        const existing = await chatRevive.findByPk(guild.id);
+        const existing = await chatRevive.findByPk(guildId);
 
         if (existing) {
             await existing.update({
@@ -87,7 +19,7 @@ const createChatRevive = async function (
             });
         } else {
             await chatRevive.create({
-                guildId: guild.id,
+                guildId,
                 channelId,
                 roleId,
                 cooldownSeconds,
@@ -97,66 +29,80 @@ const createChatRevive = async function (
 
         return {
             error: false,
-            desc: `Chat revival configured!
-Channel: <#${channelId}>
-Role: <@&${roleId}>
-Cooldown: ${reviveTime}`
+            status: 200,
+            title: "Chat Revival",
+            desc: "Chat revival has been configured.",
+            content: null
         };
     } catch (error) {
         return {
             error: true,
-            reason: error,
-            desc: `Failed to configure chat revival: ${error.name}`
+            status: 500,
+            title: "Chat Revival",
+            desc: `Failed to configure chat revival: ${error.name}`,
+            content: null
         };
     }
 };
 
-const deleteChatRevive = async function (interaction) {
+const deleteChatRevive = async function (guildId) {
     try {
         const count = await chatRevive.destroy({
-            where: { guildId: interaction.guildId }
+            where: { guildId }
         });
 
         return {
             error: false,
+            status: 200,
+            title: "Chat Revival",
             desc: count
                 ? 'Chat revival has been disabled.'
-                : 'Chat revival is already disabled.'
+                : 'Chat revival is already disabled.',
+            content: null
         };
     } catch (error) {
         return {
             error: true,
-            reason: error,
-            desc: `Failed to disable chat revival: ${error.name}`
+            status: 500,
+            title: "Chat Revival",
+            desc: `Failed to disable chat revival: ${error.name}`,
+            content: null
         };
     }
 };
 
-const queryChatRevive = async function (interaction) {
-    const config = await chatRevive.findByPk(interaction.guildId);
+const queryChatRevive = async function (guildId) {
+    const config = await chatRevive.findByPk(guildId);
 
-    if (!config) return null;
-
-    return config
+    return {
+        error: false,
+        status: 200,
+        title: "Chat Revival",
+        desc: "Chat revival configuration.",
+        content: config
+    };
 };
 
-// Claim a revival only if the cooldown has expired.
-// The conditional UPDATE prevents simultaneous requests
-// from both claiming the same cooldown.
-const claimChatRevive = async function (interaction) {
-    const config = await chatRevive.findByPk(interaction.guildId);
+const claimChatRevive = async function (guildId, channelId) {
+    const config = await chatRevive.findByPk(guildId);
 
     if (!config) {
         return {
             error: true,
-            desc: 'Chat revival is not enabled in this server.'
+            status: 404,
+            title: "Chat Revival",
+            desc: 'Chat revival is not enabled in this server.',
+            content: null
         };
     }
 
-    if (interaction.channelId !== config.channelId) {
+    if (channelId !== config.channelId) {
         return {
             error: true,
-            desc: `Chat revival is only available in <#${config.channelId}>.`
+            status: 400,
+            title: "Chat Revival",
+            desc: `Chat revival is only available in <#${config.channelId}>.`,
+            content: null
         };
     }
 
@@ -167,7 +113,10 @@ const claimChatRevive = async function (interaction) {
     if (now < nextAvailable) {
         return {
             error: true,
-            desc: `Chat revival is available <t:${nextAvailable}:R>.`
+            status: 429,
+            title: "Chat Revival",
+            desc: `Chat revival is available <t:${nextAvailable}:R>.`,
+            content: null
         };
     }
 
@@ -175,8 +124,10 @@ const claimChatRevive = async function (interaction) {
         { lastRevivedAt: now },
         {
             where: {
-                guildId: interaction.guildId,
-                channelId: interaction.channelId,
+                guildId,
+                channelId,
+                roleId: config.roleId,
+                cooldownSeconds: config.cooldownSeconds,
                 lastRevivedAt: {
                     [Op.lte]: now - config.cooldownSeconds
                 }
@@ -185,26 +136,36 @@ const claimChatRevive = async function (interaction) {
     );
 
     if (!updated) {
-        const latest = await chatRevive.findByPk(interaction.guildId);
+        const latest = await chatRevive.findByPk(guildId);
 
         if (!latest) {
             return {
                 error: true,
-                desc: 'Chat revival has been disabled.'
+                status: 404,
+                title: "Chat Revival",
+                desc: 'Chat revival has been disabled.',
+                content: null
             };
         }
 
         return {
             error: true,
-            desc: `Chat revival is available <t:${Number(latest.lastRevivedAt) + latest.cooldownSeconds
-                }:R>.`
+            status: 409,
+            title: "Chat Revival",
+            desc: 'Chat revival configuration or cooldown has changed. Please try again.',
+            content: null
         };
     }
 
     return {
         error: false,
-        roleId: config.roleId,
-        nextAvailable: now + config.cooldownSeconds
+        status: 200,
+        title: "Chat Revival",
+        desc: "Chat revival claimed.",
+        content: {
+            roleId: config.roleId,
+            nextAvailable: now + config.cooldownSeconds
+        }
     };
 };
 

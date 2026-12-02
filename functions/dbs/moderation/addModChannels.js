@@ -1,89 +1,98 @@
-const { modChannels } = require("#preload/db/moderation")
-const { PermissionFlagsBits } = require("discord.js");
-const createModChannels = async function (interaction, channelId, category) {
+const { modChannels } = require("#preload/db/moderation");
+
+const createModChannels = async function (guildId, channelId, category) {
     try {
-
-        // Query if the Discord channel exists.
-        const channel = await interaction.guild.channels.fetch(channelId)
-            .catch(() => null);
-
-        if (!channel) {
-            return {
-                error: true,
-                desc: "That channel does not exist in this server."
-            };
-        }
-
-        if (
-            !channel.isTextBased() ||
-            !channel.permissionsFor(interaction.guild.members.me)
-                ?.has([
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.SendMessages
-                ])
-        ) {
-            return {
-                error: true,
-                desc: "I cannot send messages in that channel."
-            };
-        }
 
         // Create / update the channel.
         await modChannels.upsert({
-            guildId: interaction.guildId,
+            guildId: guildId,
             channelId: channelId,
             category
         });
+
         return {
             error: false,
-            desc: `${category} has been set to <#${channelId}>!`
+            status: 200,
+            title: "Moderation Channels",
+            desc: `${category} has been set to <#${channelId}>!`,
+            content: null
         };
 
     } catch (error) {
-        if (error.name === 'SequelizeUniqueConstraintError') {
-            return {
-                error: false,
-                desc: `${category} logging is already configured for this channel.`
-            }
-        }
         return {
             error: true,
-            reason: error,
-            desc: "An unspecified error has occured. " + error.name
-        }
+            status: 500,
+            title: "Moderation Channels",
+            desc: "An unspecified error has occurred. " + error.name,
+            content: null
+        };
     }
 }
 
-const deleteModChannels = async function (interaction, category) {
-    const rowCount = await modChannels.destroy({
-        where: {
-            guildId: interaction.guildId,
-            category
-        }
-    });
+const deleteModChannels = async function (guildId, category) {
+    try {
+        const rowCount = await modChannels.destroy({
+            where: {
+                guildId: guildId,
+                category
+            }
+        });
 
-    if (!rowCount) {
+        if (!rowCount) {
+            return {
+                error: false,
+                status: 200,
+                title: "Moderation Channels",
+                desc: `${category} logging is not configured in this server.`,
+                content: null
+            };
+        }
 
         return {
             error: false,
-            desc: `${category} logging is not configured for this channel.`
-        }
-    }
-    return {
-        error: false,
-        desc: `${category} has been disabled for the channel: <#${interaction.channelId}>`
+            status: 200,
+            title: "Moderation Channels",
+            desc: `${category} logging has been disabled.`,
+            content: null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Moderation Channels",
+            desc: "Failed to delete moderation channel. " + error.name,
+            content: null
+        };
     }
 }
 
-const queryModChannels = async function (interaction, category) {
-    const result = await modChannels.findOne({
-        where: {
-            guildId: interaction.guildId,
-            category
-        }
-    });
+const queryModChannels = async function (guildId, category) {
+    try {
+        const result = await modChannels.findOne({
+            where: {
+                guildId: guildId,
+                category
+            }
+        });
 
-    return result ? result.channelId : null;
+        return {
+            error: false,
+            status: 200,
+            title: "Moderation Channels",
+            desc: "Moderation channel configuration.",
+            content: result ? result.channelId : null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Moderation Channels",
+            desc: "Failed to query moderation channel. " + error.name,
+            content: null
+        };
+    }
 };
 
 module.exports = {

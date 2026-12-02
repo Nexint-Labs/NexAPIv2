@@ -1,88 +1,96 @@
-const { leaveMessage } = require("#preload/db/moderation")
-const { PermissionFlagsBits } = require("discord.js");
-const createLeaveMessage = async function (interaction, channelId, message) {
+const { leaveMessage } = require("#preload/db/moderation");
+
+const createLeaveMessage = async function (guildId, channelId, message) {
     try {
-
-        // Query if the Discord channel exists.
-        const channel = await interaction.guild.channels.fetch(channelId)
-            .catch(() => null);
-
-        if (!channel) {
-            return {
-                error: true,
-                desc: "That channel does not exist in this server."
-            };
-        }
-
-        if (
-            !channel.isTextBased() ||
-            !channel.permissionsFor(interaction.guild.members.me)
-                ?.has([
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.SendMessages
-                ])
-        ) {
-            return {
-                error: true,
-                desc: "I cannot send messages in that channel."
-            };
-        }
 
         // Create / update the channel.
         await leaveMessage.upsert({
-            guildId: interaction.guildId,
+            guildId: guildId,
             channelId: channelId,
             message: message,
         });
+
         return {
             error: false,
-            desc: `Saved the leave message in <#${channelId}>!\nMessage: ${message}`
+            status: 200,
+            title: "Leave Messages",
+            desc: `Saved the leave message in <#${channelId}>!\nMessage: ${message}`,
+            content: null
         };
 
     } catch (error) {
-        if (error.name === 'SequelizeUniqueConstraintError') {
-            return {
-                error: false,
-                desc: "Leave messages already exist in this channel."
-            }
-        }
         return {
             error: true,
-            reason: error,
-            desc: "An unspecified error has occured. " + error.name
-        }
+            status: 500,
+            title: "Leave Messages",
+            desc: "An unspecified error has occurred. " + error.name,
+            content: null
+        };
     }
 }
 
-const deleteLeaveMessage = async function (interaction) {
-    const message = await queryLeaveMessage(interaction)
-    const rowCount = await leaveMessage.destroy({
-        where: {
-            guildId: interaction.guildId,
-        }
-    });
+const deleteLeaveMessage = async function (guildId) {
+    try {
+        const rowCount = await leaveMessage.destroy({
+            where: {
+                guildId: guildId,
+            }
+        });
 
-    if (!rowCount) {
+        if (!rowCount) {
+            return {
+                error: false,
+                status: 200,
+                title: "Leave Messages",
+                desc: "Leave messages are already disabled.",
+                content: null
+            };
+        }
 
         return {
             error: false,
-            desc: "Join messages does not exist in this channel."
-        }
-    }
-    return {
-        error: false,
-        desc: "Deleted the leave message: " + message + `, for the channel: <#${interaction.channelId}>`
+            status: 200,
+            title: "Leave Messages",
+            desc: "Leave messages have been disabled.",
+            content: null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Leave Messages",
+            desc: "Failed to delete leave messages. " + error.name,
+            content: null
+        };
     }
 }
 
-const queryLeaveMessage = async function (interaction) {
-    const result = await leaveMessage.findOne({
-        where: {
-            guildId: interaction.guildId,
-        }
-    });
+const queryLeaveMessage = async function (guildId) {
+    try {
+        const result = await leaveMessage.findOne({
+            where: {
+                guildId: guildId,
+            }
+        });
 
-    return result ? result : null;
+        return {
+            error: false,
+            status: 200,
+            title: "Leave Messages",
+            desc: "Leave message configuration.",
+            content: result ? result : null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Leave Messages",
+            desc: "Failed to query leave messages. " + error.name,
+            content: null
+        };
+    }
 }
 
 module.exports = {

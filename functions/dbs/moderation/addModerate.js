@@ -1,63 +1,105 @@
 const { moderation } = require("#preload/db/moderation");
 
-const allowModeration = async function (interaction, category) {
-    const rowCount = await moderation.destroy({
-        where: {
-            guildId: interaction.guildId,
-            category,
-        }
-    });
+const allowModeration = async function (guildId, category) {
+    try {
+        const rowCount = await moderation.destroy({
+            where: {
+                guildId,
+                category,
+            }
+        });
 
-    if (!rowCount) {
+        if (!rowCount) {
+            return {
+                error: false,
+                status: 200,
+                title: "Moderation",
+                desc: `${category} are already allowed for this server.`,
+                content: null
+            };
+        }
+
         return {
             error: false,
-            desc: `${category} are already allowed for this server.`
+            status: 200,
+            title: "Moderation",
+            desc: `${category} are now allowed for this server.`,
+            content: null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Moderation",
+            desc: "An unspecified error has occurred. " + error.name,
+            content: null
         };
     }
-
-    return {
-        error: false,
-        desc: `${category} are now allowed for this server.`
-    };
 };
 
-const denyModeration = async function (interaction, category) {
+const denyModeration = async function (guildId, category) {
     try {
         await moderation.create({
-            guildId: interaction.guildId,
+            guildId,
             category,
         });
 
         return {
             error: false,
-            desc: `${category} have been blocked for this server.`
+            status: 200,
+            title: "Moderation",
+            desc: `${category} have been blocked for this server.`,
+            content: null
         };
 
     } catch (error) {
         if (error.name === "SequelizeUniqueConstraintError") {
             return {
                 error: false,
-                desc: `${category} have already been blocked for this server.`
+                status: 200,
+                title: "Moderation",
+                desc: `${category} have already been blocked for this server.`,
+                content: null
             };
         }
 
         return {
             error: true,
-            reason: error,
-            desc: "An unspecified error has occurred. " + error.name
+            status: 500,
+            title: "Moderation",
+            desc: "An unspecified error has occurred. " + error.name,
+            content: null
         };
     }
 };
 
-const queryModeration = async function (interaction, category) {
-    const result = await moderation.findOne({
-        where: {
-            guildId: interaction.guildId,
-            category,
-        }
-    });
+const queryModeration = async function (guildId, category) {
+    try {
+        const result = await moderation.findOne({
+            where: {
+                guildId,
+                category,
+            }
+        });
 
-    return result !== null;
+        return {
+            error: false,
+            status: 200,
+            title: "Moderation",
+            desc: "Moderation configuration.",
+            content: result !== null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Moderation",
+            desc: "Failed to query moderation. " + error.name,
+            content: null
+        };
+    }
 };
 
 module.exports = {

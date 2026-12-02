@@ -1,88 +1,96 @@
-const { joinMessage } = require("#preload/db/moderation")
-const { PermissionFlagsBits } = require("discord.js");
-const createJoinMessage = async function (interaction, channelId, message) {
+const { joinMessage } = require("#preload/db/moderation");
+
+const createJoinMessage = async function (guildId, channelId, message) {
     try {
-
-        // Query if the Discord channel exists.
-        const channel = await interaction.guild.channels.fetch(channelId)
-            .catch(() => null);
-
-        if (!channel) {
-            return {
-                error: true,
-                desc: "That channel does not exist in this server."
-            };
-        }
-
-        if (
-            !channel.isTextBased() ||
-            !channel.permissionsFor(interaction.guild.members.me)
-                ?.has([
-                    PermissionFlagsBits.ViewChannel,
-                    PermissionFlagsBits.SendMessages
-                ])
-        ) {
-            return {
-                error: true,
-                desc: "I cannot send messages in that channel."
-            };
-        }
 
         // Create / update the channel.
         await joinMessage.upsert({
-            guildId: interaction.guildId,
+            guildId: guildId,
             channelId: channelId,
             message: message,
         });
+
         return {
             error: false,
-            desc: `Saved the join message in <#${channelId}>!\nMessage: ${message}`
+            status: 200,
+            title: "Join Messages",
+            desc: `Saved the join message in <#${channelId}>!\nMessage: ${message}`,
+            content: null
         };
 
     } catch (error) {
-        if (error.name === 'SequelizeUniqueConstraintError') {
-            return {
-                error: false,
-                desc: "Join messages already exist in this channel."
-            }
-        }
         return {
             error: true,
-            reason: error,
-            desc: "An unspecified error has occured. " + error.name
-        }
+            status: 500,
+            title: "Join Messages",
+            desc: "An unspecified error has occurred. " + error.name,
+            content: null
+        };
     }
 }
 
-const deleteJoinMessage = async function (interaction) {
-    const message = await queryJoinMessage(interaction)
-    const rowCount = await joinMessage.destroy({
-        where: {
-            guildId: interaction.guildId,
-        }
-    });
+const deleteJoinMessage = async function (guildId) {
+    try {
+        const rowCount = await joinMessage.destroy({
+            where: {
+                guildId: guildId,
+            }
+        });
 
-    if (!rowCount) {
+        if (!rowCount) {
+            return {
+                error: false,
+                status: 200,
+                title: "Join Messages",
+                desc: "Join messages are already disabled.",
+                content: null
+            };
+        }
 
         return {
             error: false,
-            desc: "Join messages does not exist in this channel."
-        }
-    }
-    return {
-        error: false,
-        desc: "Deleted the join message: " + message + `, for the channel: <#${interaction.channelId}>`
+            status: 200,
+            title: "Join Messages",
+            desc: "Join messages have been disabled.",
+            content: null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Join Messages",
+            desc: "Failed to delete join messages. " + error.name,
+            content: null
+        };
     }
 }
 
-const queryJoinMessage = async function (interaction) {
-    const result = await joinMessage.findOne({
-        where: {
-            guildId: interaction.guildId,
-        }
-    });
+const queryJoinMessage = async function (guildId) {
+    try {
+        const result = await joinMessage.findOne({
+            where: {
+                guildId: guildId,
+            }
+        });
 
-    return result ? result : null;
+        return {
+            error: false,
+            status: 200,
+            title: "Join Messages",
+            desc: "Join message configuration.",
+            content: result ? result : null
+        };
+
+    } catch (error) {
+        return {
+            error: true,
+            status: 500,
+            title: "Join Messages",
+            desc: "Failed to query join messages. " + error.name,
+            content: null
+        };
+    }
 }
 
 module.exports = {
