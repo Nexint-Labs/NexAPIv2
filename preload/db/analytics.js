@@ -111,16 +111,109 @@ const hourlyUsage = analytics.define('hourlyUsage', {
     ],
 });
 
+// Daily aggregate Discord statistics.
+const dailyBotStats = analytics.define('dailyBotStats', {
+    botId: {
+        type: Sequelize.STRING,
+        allowNull: false
+    },
+    day: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    },
+    guilds: {
+        type: Sequelize.INTEGER,
+        allowNull: false
+    },
+    members: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    },
+    observedAt: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    }
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'day']
+        },
+        {
+            fields: ['day']
+        }
+    ]
+});
+
+// Hourly aggregate command performance.
+const hourlyPerformance = analytics.define('hourlyPerformance', {
+    botId: {
+        type: Sequelize.STRING,
+        allowNull: false
+    },
+    module: {
+        type: Sequelize.STRING,
+        allowNull: false,
+        defaultValue: 'unclassified'
+    },
+    hour: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    },
+    executions: {
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0
+    },
+    errors: {
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0
+    },
+    totalDuration: {
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0
+    },
+    minDuration: {
+        type: Sequelize.BIGINT,
+        allowNull: true
+    },
+    maxDuration: {
+        type: Sequelize.BIGINT,
+        allowNull: true
+    },
+    histogram: {
+        type: Sequelize.JSON,
+        allowNull: false,
+        defaultValue: {}
+    }
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'module', 'hour']
+        },
+        {
+            fields: ['hour']
+        }
+    ]
+});
+
 module.exports = {
     analytics,
     usage,
     userUsage,
     hourlyUsage,
+    dailyBotStats,
+    hourlyPerformance,
 
     async execute() {
         await usage.sync();
         await userUsage.sync();
         await hourlyUsage.sync();
+        await dailyBotStats.sync();
+        await hourlyPerformance.sync();
     },
 
     async close() {

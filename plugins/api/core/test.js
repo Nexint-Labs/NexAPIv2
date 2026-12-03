@@ -7,6 +7,9 @@ const {
 const {
     publishServices
 } = require("#functions/api/serviceEvents");
+const {
+    recordBotStats
+} = require("#functions/dbs/analytics/botStats");
 
 let heartbeatInterval = null;
 
@@ -69,6 +72,10 @@ function onConnection(ws) {
                 clusters: stats.clusters,
                 updatedAt: stats.updatedAt
             };
+        }
+
+        if (discord) {
+            void recordBotStats(discord);
         }
 
         ws.service = {
