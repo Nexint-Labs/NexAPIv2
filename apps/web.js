@@ -4,10 +4,38 @@ const { createServer } = require('http');
 const express = require('express');
 const { log } = require('#functions/core/log.mjs');
 const { token } = require('#config/core/api');
+const { timingSafeEqual } = require("node:crypto");
 
 const app = express();
 const server = createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocket.Server({
+    server,
+
+    verifyClient(info, done) {
+        if (typeof token !== "string" || token.length < 8) {
+            return done(false, 503, "Service Unavailable");
+        }
+
+        const authorization = info.req.headers.authorization;
+
+        if (typeof authorization !== "string") {
+            return done(false, 401, "Unauthorized");
+        }
+
+        const expected = Buffer.from(`Bearer ${token}`);
+        const received = Buffer.from(authorization);
+
+        if (expected.length !== received.length) {
+            return done(false, 401, "Unauthorized");
+        }
+
+        if (!timingSafeEqual(expected, received)) {
+            return done(false, 401, "Unauthorized");
+        }
+
+        return done(true);
+    }
+});
 
 // Use express.json
 app.use(express.json());

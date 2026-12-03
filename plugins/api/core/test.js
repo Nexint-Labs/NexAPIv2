@@ -23,6 +23,30 @@ function onConnection(ws) {
         } catch {
             return;
         }
+
+        if (!data || data.type !== "heartbeat") return;
+
+        const value = data.value;
+
+        if (!value || typeof value.name !== "string") return;
+        if (!Number.isFinite(value.uptime)) return;
+        if (!value.memory || !Number.isFinite(value.memory.rss)) return;
+
+        ws.service = {
+            name: value.name,
+            version: value.version,
+
+            framework: value.framework,
+            frameworkVersion: value.frameworkVersion,
+            frameworkID: value.frameworkID,
+
+            pid: value.pid,
+            uptime: value.uptime,
+
+            memory: value.memory,
+
+            lastHeartbeat: Date.now()
+        };
     });
 
     ws.on("close", () => {
