@@ -240,6 +240,100 @@ const getUsage = async function (botId = null, module = null) {
     }
 };
 
+/**
+ * Gets command usage analytics for a user.
+ * @param {String} userId
+ * @param {String} botId
+ * @param {String} module
+ * @returns
+ */
+const getUserUsage = async function (userId, botId = null, module = null) {
+    try {
+        const optedOut = await getOptOut(userId);
+
+        if (optedOut.error) {
+            return optedOut;
+        }
+
+        if (optedOut.content !== false) {
+            return {
+                error: true,
+                status: 403,
+                title: "Opted Out",
+                desc: `${userId} is opted out.`,
+                content: null
+            };
+        }
+
+        const where = {
+            userId
+        };
+
+        if (botId) {
+            where.botId = botId;
+        }
+
+        if (module) {
+            where.module = module;
+        }
+
+        const user = await userUsage.findOne({
+            where,
+            order: [
+                ["lastUsed", "DESC"]
+            ]
+        });
+
+        if (!user) {
+            return {
+                error: true,
+                status: 404,
+                title: "Not Found",
+                desc: `${userId} has no recorded analytics.`,
+                content: null
+            };
+        }
+
+        const value = await userUsage.sum("value", {
+            where
+        });
+
+        const registerDate = await userUsage.min("registerDate", {
+            where
+        });
+
+        const lastUsed = await userUsage.max("lastUsed", {
+            where
+        });
+
+        return {
+            error: false,
+            status: 200,
+            title: "User Analytics",
+            desc: "Successfully retrieved user analytics.",
+            content: {
+                userId,
+                botId,
+                module,
+                name: user.name,
+                value: value ?? 0,
+                registerDate,
+                lastUsed
+            }
+        };
+    } catch (error) {
+        log.error("A server error has happened while trying to retrieve user analytics.", error);
+
+        return {
+            error: true,
+            status: 500,
+            title: "Server Error",
+            desc: "The server in question has faced a serious server error.",
+            content: null
+        };
+    }
+};
+
 module.exports = {
     addUsage,
     delUserUsage,
