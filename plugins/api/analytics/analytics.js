@@ -107,7 +107,8 @@ router.query('/history', jsonParser, async (req, res) => {
     const {
         botId = null,
         module = null,
-        period = "24h"
+        period = "24h",
+        groupBy = "total"
     } = req.body ?? {};
 
     if (
@@ -133,7 +134,17 @@ router.query('/history', jsonParser, async (req, res) => {
         });
     }
 
-    const result = await getUsageHistory(botId, module, period);
+    if (!["total", "module", "bot"].includes(groupBy)) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid analytics grouping.",
+            content: null
+        });
+    }
+
+    const result = await getUsageHistory(botId, module, period, groupBy);
     res.status(result.status).json(result);
 });
 

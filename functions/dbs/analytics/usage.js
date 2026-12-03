@@ -341,11 +341,7 @@ const getUserUsage = async function (userId, botId = null, module = null) {
  * @param {String} period
  * @returns
  */
-const getUsageHistory = async function (
-    botId = null,
-    module = null,
-    period = "24h"
-) {
+const getUsageHistory = async function (botId = null, module = null, period = "24h", groupBy = "total") {
     try {
         const where = {};
 
@@ -357,6 +353,16 @@ const getUsageHistory = async function (
             where.module = module;
         }
 
+        if (!["total", "module", "bot"].includes(groupBy)) {
+            return {
+                error: true,
+                status: 400,
+                title: "Malformed Request",
+                desc: "Invalid analytics grouping.",
+                content: null
+            };
+        }
+
         const now = Date.now();
 
         let interval = 3600000;
@@ -365,14 +371,17 @@ const getUsageHistory = async function (
         switch (period) {
             case "24h":
                 break;
+
             case "7d":
                 interval = 86400000;
                 length = 7;
                 break;
+
             case "30d":
                 interval = 86400000;
                 length = 30;
                 break;
+
             default:
                 return {
                     error: true,
@@ -393,30 +402,75 @@ const getUsageHistory = async function (
                     [Op.between]: [start, now]
                 }
             },
-            attributes: ["hour", "value"],
+            attributes: [
+                "botId",
+                "module",
+                "hour",
+                "value"
+            ],
             raw: true
         });
 
-        // Create empty intervals.
-        const history = [];
+        const createHistory = function () {
+            const history = [];
 
-        for (let i = 0; i < length; i++) {
-            history.push({
-                date: start + (i * interval),
-                value: 0
-            });
-        }
+            for (let i = 0; i < length; i++) {
+                history.push({
+                    date: start + (i * interval),
+                    value: 0
+                });
+            }
 
-        // Add usage to the respective intervals.
+            return history;
+        };
+
+        const history = createHistory();
+        const series = [];
+
         for (const row of rows) {
             const index = Math.floor(
                 (Number(row.hour) - start) / interval
             );
 
-            if (index >= 0 && index < length) {
-                history[index].value += Number(row.value);
+            if (index < 0 || index >= length) {
+                continue;
             }
+
+            const value = Number(row.value);
+
+            history[index].value += value;
+
+            if (groupBy === "total") {
+                continue;
+            }
+
+            let key;
+
+            if (groupBy === "bot") {
+                key = row.botId;
+            } else {
+                key = row.module;
+            }
+
+            let current = series.find(
+                entry => entry.key === key
+            );
+
+            if (!current) {
+                current = {
+                    key,
+                    total: 0,
+                    history: createHistory()
+                };
+
+                series.push(current);
+            }
+
+            current.history[index].value += value;
+            current.total += value;
         }
+
+        series.sort((a, b) => b.total - a.total);
 
         return {
             error: false,
@@ -428,7 +482,9 @@ const getUsageHistory = async function (
                 module,
                 period,
                 interval,
-                history
+                groupBy,
+                history,
+                series
             }
         };
     } catch (error) {
