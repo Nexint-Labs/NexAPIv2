@@ -6,6 +6,7 @@ const {
     denyModeration,
     queryModeration
 } = require("#functions/dbs/moderation/addModerate");
+const { queryBulkConfig } = require("#functions/dbs/moderation/queryBulkConfig");
 
 const router = express.Router();
 
@@ -92,6 +93,29 @@ router.delete('/', async (req, res) => {
         guildId,
         category
     );
+
+    res.status(result.status).json(result);
+});
+
+router.query('/bulk', async (req, res) => {
+
+    // Authenticate
+    if (!authReq(req, res)) return;
+
+    const { guildId } = req.body;
+
+    if (typeof guildId !== "string" || !guildId) {
+        res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Guild ID is required.",
+            content: null
+        });
+        return;
+    }
+
+    const result = await queryBulkConfig(guildId);
 
     res.status(result.status).json(result);
 });
