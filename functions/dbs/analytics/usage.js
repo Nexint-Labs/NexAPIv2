@@ -7,7 +7,7 @@ const {
 
 const { getOptOut } = require("#functions/dbs/optOut/optOutUser");
 const { log } = require("#functions/core/log.mjs");
-const { Transaction } = require("sequelize");
+const { Transaction, Op } = require("sequelize");
 
 /**
  * Records a command invocation.
@@ -154,7 +154,95 @@ const delUserUsage = async function (userId) {
     }
 };
 
+/**
+ * Gets command usage analytics.
+ * @param {String} botId
+ * @param {String} module
+ * @returns
+ */
+const getUsage = async function (botId = null, module = null) {
+    try {
+        const where = {};
+
+        if (botId) {
+            where.botId = botId;
+        }
+
+        if (module) {
+            where.module = module;
+        }
+
+        const now = Date.now();
+        const hour = Math.floor(now / 3600000) * 3600000;
+
+        const totalCommands = await usage.sum("value", {
+            where
+        });
+
+        const totalUsers = await userUsage.count({
+            where,
+            distinct: true,
+            col: "userId"
+        });
+
+        const activeUsers = await userUsage.count({
+            where: {
+                ...where,
+                lastUsed: {
+                    [Op.gte]: now - (14 * 86400000)
+                }
+            },
+            distinct: true,
+            col: "userId"
+        });
+
+        const commands24h = await hourlyUsage.sum("value", {
+            where: {
+                ...where,
+                hour: {
+                    [Op.between]: [
+                        hour - (23 * 3600000),
+                        hour
+                    ]
+                }
+            }
+        });
+
+        const realCommands = await userUsage.sum("value", {
+            where
+        });
+
+        return {
+            error: false,
+            status: 200,
+            title: "Analytics",
+            desc: "Successfully retrieved analytics.",
+            content: {
+                botId,
+                module,
+                totalCommands: totalCommands ?? 0,
+                totalUsers,
+                activeUsers,
+                commands24h: commands24h ?? 0,
+                realCommands: realCommands ?? 0
+            }
+        };
+    } catch (error) {
+        log.error("A server error has happened while trying to retrieve analytics.", error);
+
+        return {
+            error: true,
+            status: 500,
+            title: "Server Error",
+            desc: "The server in question has faced a serious server error.",
+            content: null
+        };
+    }
+};
+
 module.exports = {
     addUsage,
-    delUserUsage
+    delUserUsage,
+    getUsage,
+    getUserUsage
 };

@@ -1,0 +1,108 @@
+const express = require("express");
+const bodyParser = require("body-parser");
+const { app } = require("#apps/web");
+const { authReq } = require("#functions/api/auth");
+
+const {
+    addUsage,
+    getUsage,
+    getUserUsage
+} = require("#functions/dbs/analytics/usage");
+
+const router = express.Router();
+const jsonParser = bodyParser.json();
+
+router.post('/usage', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const { botId, userId, name, module } = req.body ?? {};
+
+    if (
+        typeof botId !== "string" || !botId.trim() ||
+        typeof userId !== "string" || !userId.trim() ||
+        typeof name !== "string" || !name.trim()
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Missing or invalid bot ID, user ID or username.",
+            content: null
+        });
+    }
+
+    if (module !== undefined && (typeof module !== "string" || !module.trim())) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid module.",
+            content: null
+        });
+    }
+
+    const result = await addUsage(botId, userId, name, module);
+    res.status(result.status).json(result);
+});
+
+router.query('/usage', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const { botId = null, module = null } = req.body ?? {};
+
+    if (
+        (botId !== null && (typeof botId !== "string" || !botId.trim())) ||
+        (module !== null && (typeof module !== "string" || !module.trim()))
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID or module.",
+            content: null
+        });
+    }
+
+    const result = await getUsage(botId, module);
+    res.status(result.status).json(result);
+});
+
+router.query('/user', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const { userId, botId = null, module = null } = req.body ?? {};
+
+    if (typeof userId !== "string" || !userId.trim()) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Missing or invalid user ID.",
+            content: null
+        });
+    }
+
+    if (
+        (botId !== null && (typeof botId !== "string" || !botId.trim())) ||
+        (module !== null && (typeof module !== "string" || !module.trim()))
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID or module.",
+            content: null
+        });
+    }
+
+    const result = await getUserUsage(userId, botId, module);
+    res.status(result.status).json(result);
+});
+
+router.mountPath = '/analytics';
+
+module.exports = {
+    async execute() {
+        app.use('/api/v1' + router.mountPath, router);
+    }
+};
