@@ -2,6 +2,7 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const { app } = require("#apps/web");
 const { authReq } = require("#functions/api/auth");
+const config = require("#config/settings/user");
 
 const {
     getUserSettings,
@@ -67,6 +68,18 @@ router.delete('/user', jsonParser, async (req, res) => {
 
     const result = await delUserSettings(userId);
     res.status(result.status).json(result);
+});
+
+router.query('/definitions', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    res.status(200).json({
+        error: false,
+        status: 200,
+        title: "Settings Definitions",
+        desc: "Retrieved settings definitions.",
+        content: config
+    });
 });
 
 router.mountPath = '/settings';
