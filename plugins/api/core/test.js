@@ -1,6 +1,9 @@
 const WebSocket = require("ws");
 const { wss } = require("#apps/web");
 const { log } = require("#functions/core/log.mjs");
+const {
+    registerService
+} = require("#functions/api/serviceRegistry");
 
 let heartbeatInterval = null;
 
@@ -29,8 +32,16 @@ function onConnection(ws) {
         const value = data.value;
 
         if (!value || typeof value.name !== "string") return;
+        if (!value.name.trim() || value.name.length > 100) return;
         if (!Number.isFinite(value.uptime)) return;
         if (!value.memory || !Number.isFinite(value.memory.rss)) return;
+        
+        try {
+            registerService(value.name);
+        } catch (error) {
+            log.error("Could not register service.", error);
+            return;
+        }
 
         ws.service = {
             name: value.name,
