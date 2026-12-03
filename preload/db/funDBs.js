@@ -36,22 +36,12 @@ const action = fundb.define('action', {
     ],
 });
 
-// Opt-out Database
-const notify = fundb.define('notify', {
-    userId: {
-        type: Sequelize.STRING,
-        unique: true,
-    },
-});
-
 module.exports = {
     fundb,
     action,
-    notify,
 
     async execute() {
         await action.sync();
-        await notify.sync();
     },
     async close(){
         await fundb.close();
