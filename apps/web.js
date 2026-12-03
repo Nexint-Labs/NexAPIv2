@@ -38,7 +38,9 @@ const wss = new WebSocket.Server({
 });
 
 // Use express.json
-app.use(express.json());
+app.use(express.json({
+    limit: "5mb"
+}));
 
 // Modular export
 module.exports = {
