@@ -4,6 +4,9 @@ const { log } = require("#functions/core/log.mjs");
 const {
     registerService
 } = require("#functions/api/serviceRegistry");
+const {
+    publishServices
+} = require("#functions/api/serviceEvents");
 
 let heartbeatInterval = null;
 
@@ -35,7 +38,7 @@ function onConnection(ws) {
         if (!value.name.trim() || value.name.length > 100) return;
         if (!Number.isFinite(value.uptime)) return;
         if (!value.memory || !Number.isFinite(value.memory.rss)) return;
-        
+
         try {
             registerService(value.name);
         } catch (error) {
@@ -58,6 +61,7 @@ function onConnection(ws) {
 
             lastHeartbeat: Date.now()
         };
+        publishServices();
     });
 
     ws.on("close", () => {
@@ -80,8 +84,9 @@ module.exports = {
 
                 ws.isAlive = false;
                 ws.ping();
+                publishServices();
             }
-        }, 30000);
+        }, 5000);
     },
 
     async close() {
@@ -89,5 +94,9 @@ module.exports = {
         heartbeatInterval = null;
 
         wss.off("connection", onConnection);
+
+        if (ws.service) {
+            publishServices();
+        }
     }
 };

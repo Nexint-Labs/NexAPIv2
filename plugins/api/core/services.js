@@ -37,7 +37,7 @@ router.query("/", express.json(), async (req, res) => {
 
             let status = "online";
 
-            if (now - ws.service.lastHeartbeat > 45000) {
+            if (now - ws.service.lastHeartbeat > 15000) {
                 status = "stale";
             }
 
