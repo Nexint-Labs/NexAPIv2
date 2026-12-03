@@ -5,6 +5,9 @@ const WebSocket = require("ws");
 const { app, wss } = require("#apps/web");
 const { authReq } = require("#functions/api/auth");
 const { log } = require("#functions/core/log.mjs");
+const {
+    serviceEvents
+} = require("#functions/api/serviceEvents");
 
 const {
     getServices
@@ -18,9 +21,7 @@ const operations = [
     "reload"
 ];
 
-router.query("/", express.json(), async (req, res) => {
-    if (!authReq(req, res)) return;
-
+const getServiceStatus = function () {
     const services = [];
     const now = Date.now();
 
@@ -37,7 +38,7 @@ router.query("/", express.json(), async (req, res) => {
 
             let status = "online";
 
-            if (now - ws.service.lastHeartbeat > 45000) {
+            if (now - ws.service.lastHeartbeat > 15000) {
                 status = "stale";
             }
 
@@ -67,14 +68,73 @@ router.query("/", express.json(), async (req, res) => {
         });
     }
 
+    return services;
+};
+
+router.query("/", express.json(), async (req, res) => {
+    if (!authReq(req, res)) return;
+
     return res.status(200).json({
         error: false,
         status: 200,
         title: "Services",
         desc: "Registered Nexint services.",
-        content: services
+        content: getServiceStatus()
     });
 });
+
+router.post("/stream", express.json(), (req, res) => {
+    if (!authReq(req, res)) return;
+
+    res.status(200);
+
+    res.setHeader(
+        "Content-Type",
+        "text/event-stream; charset=utf-8"
+    );
+
+    res.setHeader(
+        "Cache-Control",
+        "no-cache, no-store, no-transform"
+    );
+
+    res.setHeader("X-Accel-Buffering", "no");
+
+    res.flushHeaders();
+
+    const send = function (message) {
+        if (res.destroyed || res.writableEnded) return;
+
+        if (!res.write(message)) {
+            res.destroy();
+        }
+    };
+
+    const publish = function () {
+        const services = getServiceStatus();
+
+        send(
+            `event: services\n` +
+            `data: ${JSON.stringify(services)}\n\n`
+        );
+    };
+
+    const keepAlive = setInterval(() => {
+        send(": keepalive\n\n");
+    }, 15000);
+
+    const cleanup = function () {
+        clearInterval(keepAlive);
+        serviceEvents.off("update", publish);
+    };
+
+    res.once("close", cleanup);
+
+    serviceEvents.on("update", publish);
+
+    publish();
+});
+
 
 router.post("/action", express.json(), async (req, res) => {
     if (!authReq(req, res)) return;
