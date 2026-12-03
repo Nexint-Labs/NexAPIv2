@@ -66,6 +66,10 @@ function onConnection(ws) {
 
     ws.on("close", () => {
         log.event("Client disconnected");
+
+        if (ws.service) {
+            publishServices();
+        }
     });
 }
 
@@ -94,9 +98,5 @@ module.exports = {
         heartbeatInterval = null;
 
         wss.off("connection", onConnection);
-
-        if (ws.service) {
-            publishServices();
-        }
     }
 };
