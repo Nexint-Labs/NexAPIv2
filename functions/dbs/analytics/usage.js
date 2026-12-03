@@ -8,6 +8,9 @@ const {
 const { getOptOut } = require("#functions/dbs/optOut/optOutUser");
 const { log } = require("#functions/core/log.mjs");
 const { Transaction, Op } = require("sequelize");
+const {
+    recordPerformance
+} = require("#functions/dbs/analytics/performance");
 
 /**
  * Records a command invocation.
@@ -20,7 +23,9 @@ const addUsage = async function (
     botId,
     userId,
     name,
-    module = "unclassified"
+    module = "unclassified",
+    duration = null,
+    failed = false
 ) {
     try {
         const optedOut = await getOptOut(userId);
@@ -45,6 +50,21 @@ const addUsage = async function (
         await analytics.transaction({
             type: Transaction.TYPES.IMMEDIATE
         }, async t => {
+
+            if (duration !== null) {
+                await recordPerformance(
+                    botId,
+                    module,
+                    hour,
+                    duration,
+                    failed,
+                    t
+                );
+            }
+
+            // Failed executions are measured for performance,
+            // but are not counted as completed command usage.
+            if (failed) return;
 
             // Lifetime usage.
             const [command] = await usage.findOrCreate({

@@ -17,7 +17,14 @@ const jsonParser = bodyParser.json();
 router.post('/usage', jsonParser, async (req, res) => {
     if (!authReq(req, res)) return;
 
-    const { botId, userId, name, module } = req.body ?? {};
+    const {
+        botId,
+        userId,
+        name,
+        module,
+        duration = null,
+        failed = false
+    } = req.body ?? {};
 
     if (
         typeof botId !== "string" || !botId.trim() ||
@@ -43,7 +50,44 @@ router.post('/usage', jsonParser, async (req, res) => {
         });
     }
 
-    const result = await addUsage(botId, userId, name, module);
+    if (
+        duration !== null &&
+        (
+            !Number.isSafeInteger(duration) ||
+            duration < 0
+        )
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid execution duration.",
+            content: null
+        });
+    }
+
+    if (
+        typeof failed !== "boolean" ||
+        (failed && duration === null)
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid execution outcome.",
+            content: null
+        });
+    }
+
+    const result = await addUsage(
+        botId,
+        userId,
+        name,
+        module,
+        duration,
+        failed
+    );
+
     res.status(result.status).json(result);
 });
 
