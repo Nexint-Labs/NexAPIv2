@@ -121,7 +121,11 @@ const addOptOut = async function (userId, name) {
             ];
 
             for (const result of results) {
-                if (result.error && result.status !== 404) {
+                if (
+                    result.error &&
+                    result.status !== 404 &&
+                    result.status !== 410
+                ) {
                     throw new Error(result.desc);
                 }
             }
