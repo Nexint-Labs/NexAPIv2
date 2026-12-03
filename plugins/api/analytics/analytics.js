@@ -6,7 +6,9 @@ const { authReq } = require("#functions/api/auth");
 const {
     addUsage,
     getUsage,
-    getUserUsage
+    getUserUsage,
+    getUsageHistory,
+    getModuleUsage
 } = require("#functions/dbs/analytics/usage");
 
 const router = express.Router();
@@ -96,6 +98,61 @@ router.query('/user', jsonParser, async (req, res) => {
     }
 
     const result = await getUserUsage(userId, botId, module);
+    res.status(result.status).json(result);
+});
+
+router.query('/history', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const {
+        botId = null,
+        module = null,
+        period = "24h"
+    } = req.body ?? {};
+
+    if (
+        (botId !== null && (typeof botId !== "string" || !botId.trim())) ||
+        (module !== null && (typeof module !== "string" || !module.trim()))
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID or module.",
+            content: null
+        });
+    }
+
+    if (!["24h", "7d", "30d"].includes(period)) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid analytics period.",
+            content: null
+        });
+    }
+
+    const result = await getUsageHistory(botId, module, period);
+    res.status(result.status).json(result);
+});
+
+router.query('/modules', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const { botId = null } = req.body ?? {};
+
+    if (botId !== null && (typeof botId !== "string" || !botId.trim())) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID.",
+            content: null
+        });
+    }
+
+    const result = await getModuleUsage(botId);
     res.status(result.status).json(result);
 });
 

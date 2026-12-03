@@ -334,9 +334,193 @@ const getUserUsage = async function (userId, botId = null, module = null) {
     }
 };
 
+/**
+ * Gets historical command usage.
+ * @param {String} botId
+ * @param {String} module
+ * @param {String} period
+ * @returns
+ */
+const getUsageHistory = async function (
+    botId = null,
+    module = null,
+    period = "24h"
+) {
+    try {
+        const where = {};
+
+        if (botId) {
+            where.botId = botId;
+        }
+
+        if (module) {
+            where.module = module;
+        }
+
+        const now = Date.now();
+
+        let interval = 3600000;
+        let length = 24;
+
+        switch (period) {
+            case "24h":
+                break;
+            case "7d":
+                interval = 86400000;
+                length = 7;
+                break;
+            case "30d":
+                interval = 86400000;
+                length = 30;
+                break;
+            default:
+                return {
+                    error: true,
+                    status: 400,
+                    title: "Malformed Request",
+                    desc: "Invalid analytics period.",
+                    content: null
+                };
+        }
+
+        const end = Math.floor(now / interval) * interval;
+        const start = end - ((length - 1) * interval);
+
+        const rows = await hourlyUsage.findAll({
+            where: {
+                ...where,
+                hour: {
+                    [Op.between]: [start, now]
+                }
+            },
+            attributes: ["hour", "value"],
+            raw: true
+        });
+
+        // Create empty intervals.
+        const history = [];
+
+        for (let i = 0; i < length; i++) {
+            history.push({
+                date: start + (i * interval),
+                value: 0
+            });
+        }
+
+        // Add usage to the respective intervals.
+        for (const row of rows) {
+            const index = Math.floor(
+                (Number(row.hour) - start) / interval
+            );
+
+            if (index >= 0 && index < length) {
+                history[index].value += Number(row.value);
+            }
+        }
+
+        return {
+            error: false,
+            status: 200,
+            title: "Analytics History",
+            desc: "Successfully retrieved analytics history.",
+            content: {
+                botId,
+                module,
+                period,
+                interval,
+                history
+            }
+        };
+    } catch (error) {
+        log.error(
+            "Failed to retrieve analytics history.",
+            error
+        );
+
+        return {
+            error: true,
+            status: 500,
+            title: "Server Error",
+            desc: "Failed to retrieve analytics history.",
+            content: null
+        };
+    }
+};
+
+/**
+ * Gets command usage per module.
+ * @param {String} botId
+ * @returns
+ */
+const getModuleUsage = async function (botId = null) {
+    try {
+        const where = {};
+
+        if (botId) {
+            where.botId = botId;
+        }
+
+        const rows = await usage.findAll({
+            where,
+            attributes: ["module", "value"],
+            raw: true
+        });
+
+        const modules = [];
+        let total = 0;
+
+        for (const row of rows) {
+            let current = modules.find(
+                entry => entry.module === row.module
+            );
+
+            if (!current) {
+                current = {
+                    module: row.module,
+                    value: 0
+                };
+
+                modules.push(current);
+            }
+
+            current.value += Number(row.value);
+            total += Number(row.value);
+        }
+
+        modules.sort((a, b) => b.value - a.value);
+
+        return {
+            error: false,
+            status: 200,
+            title: "Module Analytics",
+            desc: "Successfully retrieved module analytics.",
+            content: {
+                botId,
+                total,
+                modules
+            }
+        };
+    } catch (error) {
+        log.error(
+            "Failed to retrieve module analytics.",
+            error
+        );
+
+        return {
+            error: true,
+            status: 500,
+            title: "Server Error",
+            desc: "Failed to retrieve module analytics.",
+            content: null
+        };
+    }
+};
+
 module.exports = {
     addUsage,
     delUserUsage,
     getUsage,
-    getUserUsage
+    getUserUsage,
+    getUsageHistory,
+    getModuleUsage
 };
