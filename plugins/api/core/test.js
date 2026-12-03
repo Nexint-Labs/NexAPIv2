@@ -46,6 +46,31 @@ function onConnection(ws) {
             return;
         }
 
+        let discord = null;
+
+        const stats = value.discord;
+
+        if (
+            stats &&
+            typeof stats.botId === "string" &&
+            /^\d{17,20}$/.test(stats.botId) &&
+            Number.isSafeInteger(stats.guilds) &&
+            stats.guilds >= 0 &&
+            Number.isSafeInteger(stats.members) &&
+            stats.members >= 0 &&
+            Number.isSafeInteger(stats.clusters) &&
+            stats.clusters > 0 &&
+            Number.isSafeInteger(stats.updatedAt)
+        ) {
+            discord = {
+                botId: stats.botId,
+                guilds: stats.guilds,
+                members: stats.members,
+                clusters: stats.clusters,
+                updatedAt: stats.updatedAt
+            };
+        }
+
         ws.service = {
             name: value.name,
             version: value.version,
@@ -58,6 +83,7 @@ function onConnection(ws) {
             uptime: value.uptime,
 
             memory: value.memory,
+            discord,
 
             lastHeartbeat: Date.now()
         };
