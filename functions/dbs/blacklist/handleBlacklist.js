@@ -1,5 +1,5 @@
 const { log } = require("#functions/core/log.mjs");
-const { analytics, blacklist } = require("#preload/db/analytics");
+const { blacklistDB, blacklist } = require("#preload/db/blacklist");
 
 /**
  * Add a member to the Nexint Blacklist.
@@ -11,7 +11,7 @@ const addBlacklist = async function (userId, name) {
     try {
 
         // Try to create the user
-        const result = await analytics.transaction(async t => {
+        const result = await blacklistDB.transaction(async t => {
 
             // idk why im using find or create :sob:
             let [user, created] = await blacklist.findOrCreate({
@@ -88,7 +88,7 @@ const addBlacklist = async function (userId, name) {
  */
 const delBlacklist = async function (userId, name) {
     try {
-        const result = await analytics.transaction(async t => {
+        const result = await blacklistDB.transaction(async t => {
 
             const rowCount = await blacklist.destroy({
                 where: {

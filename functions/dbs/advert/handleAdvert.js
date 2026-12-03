@@ -1,7 +1,7 @@
 
 const { frameName } = require("@nexint/lumina/framework")
 const { getConfig } = require("#functions/core/getConfig");
-const { analytics, advert } = require("#preload/db/analytics");
+const { advertDB, advert } = require("#preload/db/advert");
 const { log } = require("#functions/core/log.mjs");
 
 /**
@@ -13,7 +13,7 @@ const addAdvert = async function (name) {
     try {
 
         // Try to create the user
-        const result = await analytics.transaction(async t => {
+        const result = await advertDB.transaction(async t => {
 
             // idk why im using find or create :sob:
             let [user, created] = await advert.findOrCreate({
@@ -77,7 +77,7 @@ const addAdvert = async function (name) {
  */
 const delAdvert = async function (name) {
     try {
-        const result = await analytics.transaction(async t => {
+        const result = await advertDB.transaction(async t => {
 
             const rowCount = await advert.destroy({
                 where: {
