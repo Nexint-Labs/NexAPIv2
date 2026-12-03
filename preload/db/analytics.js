@@ -1,89 +1,129 @@
 const Sequelize = require('sequelize');
 
-// Analytics module
-// This tracks analytics across NexAPI lol
 const analytics = new Sequelize('database', 'user', 'password', {
-	host: 'localhost',
-	dialect: 'sqlite',
-	logging: null,
-	// SQLite only
-	storage: 'databases/analytics.sqlite',
+    host: 'localhost',
+    dialect: 'sqlite',
+    logging: false,
+    storage: 'databases/analytics.sqlite',
 });
 
-// blacklist lol
-const blacklist = analytics.define('blacklist', {
-	user: {
-		type: Sequelize.STRING,
-	},
-	userid: {
-		type: Sequelize.STRING,
-		unique: true,
-	},
-	timeStamp: {
-		type: Sequelize.STRING,
-	},
-});
-
-// blacklist lol
-const advert = analytics.define('advert', {
-	name: {
-		type: Sequelize.STRING,
-		unique: true,
-	},
-});
-
-// Databases used.
-const usage = analytics.define('commands', {
-    type: {
+// Lifetime command usage per bot and module.
+const usage = analytics.define('usage', {
+    botId: {
         type: Sequelize.STRING,
+        allowNull: false,
+    },
+    module: {
+        type: Sequelize.STRING,
+        allowNull: false,
+        defaultValue: 'unclassified',
     },
     value: {
-        type: Sequelize.DOUBLE,
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0,
     },
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'module'],
+        },
+    ],
 });
 
-const userinfo = analytics.define('userinfo', {
+// Individual user usage per bot and module.
+const userUsage = analytics.define('userUsage', {
+    botId: {
+        type: Sequelize.STRING,
+        allowNull: false,
+    },
     userId: {
         type: Sequelize.STRING,
+        allowNull: false,
+    },
+    module: {
+        type: Sequelize.STRING,
+        allowNull: false,
+        defaultValue: 'unclassified',
     },
     name: {
         type: Sequelize.STRING,
+        allowNull: false,
     },
     value: {
-        type: Sequelize.DOUBLE,
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0,
     },
     registerDate: {
-        type: Sequelize.STRING,
+        type: Sequelize.BIGINT,
+        allowNull: false,
     },
     lastUsed: {
-        type: Sequelize.STRING,
+        type: Sequelize.BIGINT,
+        allowNull: false,
     },
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'module', 'userId'],
+        },
+        {
+            fields: ['userId'],
+        },
+        {
+            fields: ['botId', 'lastUsed'],
+        },
+    ],
 });
 
-const cmdDate = analytics.define('cmddate', {
-    type: {
+// Hourly aggregated command usage.
+const hourlyUsage = analytics.define('hourlyUsage', {
+    botId: {
         type: Sequelize.STRING,
+        allowNull: false,
     },
-    date: {
+    module: {
         type: Sequelize.STRING,
+        allowNull: false,
+        defaultValue: 'unclassified',
     },
+    hour: {
+        type: Sequelize.BIGINT,
+        allowNull: false,
+    },
+    value: {
+        type: Sequelize.BIGINT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'module', 'hour'],
+        },
+        {
+            fields: ['hour'],
+        },
+    ],
 });
 
 module.exports = {
-    blacklist,
-	advert,
-	usage,
-	userinfo,
-	cmdDate,
     analytics,
-    async execute(){
-        blacklist.sync();
-		advert.sync();
-		userinfo.sync();
-		usage.sync();
-		cmdDate.sync();
+    usage,
+    userUsage,
+    hourlyUsage,
+
+    async execute() {
+        await usage.sync();
+        await userUsage.sync();
+        await hourlyUsage.sync();
     },
-    async close(){
+
+    async close() {
         await analytics.close();
     }
-}
+};
