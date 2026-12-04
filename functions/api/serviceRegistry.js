@@ -13,19 +13,47 @@ if (fs.existsSync(file)) {
     }
 }
 
-const registerService = function (name) {
+const registerService = function (name, discord = null) {
     const existing = services.find(service =>
         service.name === name
     );
 
-    if (existing) return existing;
+    if (existing) {
+        if (!discord) return existing;
 
-    const service = {
+        if (
+            existing.discord?.botId === discord.botId &&
+            existing.discord?.color === discord.color
+        ) {
+            return existing;
+        }
+    }
+
+    let service = {
         name,
         registeredAt: Date.now()
     };
 
-    const updated = [...services, service];
+    if (existing) {
+        service = {
+            ...existing
+        };
+    }
+
+    if (discord) {
+        service.discord = discord;
+    }
+
+    let updated;
+
+    if (existing) {
+        updated = services.map(entry => {
+            if (entry.name === name) return service;
+            return entry;
+        });
+    } else {
+        updated = [...services, service];
+    }
 
     fs.mkdirSync(path.dirname(file), {
         recursive: true
