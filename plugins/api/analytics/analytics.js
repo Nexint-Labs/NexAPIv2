@@ -10,6 +10,9 @@ const {
     getUsageHistory,
     getModuleUsage
 } = require("#functions/dbs/analytics/usage");
+const {
+    getAnalyticsBots
+} = require("#functions/dbs/analytics/bots");
 
 const router = express.Router();
 const jsonParser = bodyParser.json();
@@ -208,6 +211,14 @@ router.query('/modules', jsonParser, async (req, res) => {
     }
 
     const result = await getModuleUsage(botId);
+    res.status(result.status).json(result);
+});
+
+router.query('/bots', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const result = await getAnalyticsBots();
+
     res.status(result.status).json(result);
 });
 

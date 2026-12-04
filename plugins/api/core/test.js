@@ -42,13 +42,6 @@ function onConnection(ws) {
         if (!Number.isFinite(value.uptime)) return;
         if (!value.memory || !Number.isFinite(value.memory.rss)) return;
 
-        try {
-            registerService(value.name);
-        } catch (error) {
-            log.error("Could not register service.", error);
-            return;
-        }
-
         let discord = null;
 
         const stats = value.discord;
@@ -72,6 +65,31 @@ function onConnection(ws) {
                 clusters: stats.clusters,
                 updatedAt: stats.updatedAt
             };
+        }
+
+        let identity = null;
+
+        if (discord) {
+            let color = null;
+
+            if (
+                typeof value.color === "string" &&
+                /^#[0-9a-fA-F]{6}$/.test(value.color)
+            ) {
+                color = value.color;
+            }
+
+            identity = {
+                botId: discord.botId,
+                color
+            };
+        }
+
+        try {
+            registerService(value.name, identity);
+        } catch (error) {
+            log.error("Could not register service.", error);
+            return;
         }
 
         if (discord) {
