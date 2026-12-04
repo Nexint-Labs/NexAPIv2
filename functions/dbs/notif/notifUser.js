@@ -213,7 +213,7 @@ const getNotif = async function (userId, refresh, viewAll = false) {
 
     try {
         const notifs = await notifyDB.transaction(async t => {
-            const user = await addNotif(userId, refresh, t);
+            const user = await addNotif(userId, false, t);
 
             const notifArray = [];
 
@@ -244,6 +244,13 @@ const getNotif = async function (userId, refresh, viewAll = false) {
                 if (user.date < botNotifs[i].date || viewAll) {
                     notifArray.push(botNotifs[i]);
                 }
+            }
+
+            if (refresh) {
+                await user.update(
+                    { date: Date.now() },
+                    { transaction: t }
+                );
             }
 
             return notifArray
