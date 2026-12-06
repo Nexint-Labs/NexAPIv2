@@ -2,6 +2,9 @@ const express = require("express");
 const bodyParser = require("body-parser");
 const { app } = require("#apps/web");
 const { authReq } = require("#functions/api/auth");
+const {
+    getGrowth
+} = require("#functions/dbs/analytics/growth");
 
 const {
     addUsage,
@@ -218,6 +221,62 @@ router.query('/bots', jsonParser, async (req, res) => {
     if (!authReq(req, res)) return;
 
     const result = await getAnalyticsBots();
+
+    res.status(result.status).json(result);
+});
+
+router.query('/growth', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const {
+        botId = null,
+        period = "24h",
+        groupBy = "total"
+    } = req.body ?? {};
+
+    if (
+        botId !== null &&
+        (
+            typeof botId !== "string" ||
+            !botId.trim()
+        )
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID.",
+            content: null
+        });
+    }
+
+    if (
+        !["24h", "7d", "30d", "90d", "1y"].includes(period)
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid analytics period.",
+            content: null
+        });
+    }
+
+    if (!["total", "bot"].includes(groupBy)) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid analytics grouping.",
+            content: null
+        });
+    }
+
+    const result = await getGrowth(
+        botId,
+        period,
+        groupBy
+    );
 
     res.status(result.status).json(result);
 });
