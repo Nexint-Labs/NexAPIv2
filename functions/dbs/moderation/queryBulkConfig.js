@@ -43,7 +43,8 @@ const queryBulkConfig = async function (guildId) {
         // Default logging configuration.
         const channelConfig = {
             modlog: null,
-            msglog: null
+            msglog: null,
+            honeypot: null
         };
 
         // Apply configured moderation restrictions.
