@@ -254,6 +254,136 @@ module.exports = {
             id: 5,
         },
         {
+            name: "Baguette",
+            desc: "A Kasane Teto Baguette. Do not question its structural integrity.",
+            value: 5000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 6,
+        },
+        {
+            name: "Neru's Phone",
+            desc: "She is probably ignoring your messages. Hmph!",
+            value: 250000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 7,
+        },
+        {
+            name: "Cup Noodles",
+            desc: "Kanade's perfectly balanced diet.",
+            value: 10000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 8,
+        },
+        {
+            name: "Miku Plushie",
+            desc: "A small Miku. She is watching you.",
+            value: 393939,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 9,
+        },
+        {
+            name: "Miku Candy",
+            desc: "A tiny piece of happiness. Boosts your multiplier by 1.01x for 7 days.",
+            value: 25000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "candy",
+                    value: 1.01,
+                    duration: 7 * 24 * 60 * 60 * 1000
+                },
+            },
+            id: 10,
+        },
+        {
+            name: "Teto Toast",
+            desc: "A toasted baguette. Boosts your multiplier by 1.03x for 3 days.",
+            value: 100000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "toast",
+                    value: 1.03,
+                    duration: 3 * 24 * 60 * 60 * 1000
+                },
+            },
+            id: 11,
+        },
+        {
+            name: "Miku Ice Cream",
+            desc: "Definitely not leek flavoured. Boosts your multiplier by 1.05x for 1 day.",
+            value: 250000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "icecream",
+                    value: 1.05,
+                    duration: 24 * 60 * 60 * 1000
+                },
+            },
+            id: 12,
+        },
+        {
+            name: "Neru Energy Drink",
+            desc: "Neru needs energy to ignore you. Boosts your multiplier by 1.1x for 6 hours.",
+            value: 500000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "energydrink",
+                    value: 1.1,
+                    duration: 6 * 60 * 60 * 1000
+                },
+            },
+            id: 13,
+        },
+        {
+            name: "Kanade's Coffee",
+            desc: "Sleep is optional. Boosts your multiplier by 1.15x for 1 hour.",
+            value: 1000000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "coffee",
+                    value: 1.15,
+                    duration: 60 * 60 * 1000
+                },
+            },
+            id: 14,
+        },
+        {
+            name: "Golden Leek",
+            desc: "An unnecessarily expensive leek. Boosts your multiplier by 1.05x for 30 days.",
+            value: 25000000,
+            available: true,
+            effects: {
+                consumable: true,
+                multiplier: {
+                    name: "goldenleek",
+                    value: 1.05,
+                    duration: 30 * 24 * 60 * 60 * 1000
+                },
+            },
+            id: 15,
+        },
+        {
             name: "Miku Figure",
             desc: "Collectible Award.",
             value: 500000,
@@ -326,6 +456,106 @@ module.exports = {
                 consumable: false,
             },
             id: 106,
+        },
+        {
+            name: "Golden Microphone",
+            desc: "Collectible Award. Singing talent sold separately.",
+            value: 100000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 107,
+        },
+        {
+            name: "Mesmerizer",
+            desc: "Collectible Award. Nothing suspicious here.",
+            value: 250000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 108,
+        },
+        {
+            name: "Magical Mirai",
+            desc: "Congratulations. You bought the entire concert.",
+            value: 5000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 109,
+        },
+        {
+            name: "Miku Corporation",
+            desc: "Miku is now your business partner.",
+            value: 10000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 110,
+        },
+        {
+            name: "World is Mine",
+            desc: "The world is yours. Allegedly.",
+            value: 25000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 111,
+        },
+        {
+            name: "Akita Neru",
+            desc: "She does not care how much you spent.",
+            value: 50000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 112,
+        },
+        {
+            name: "Triple Baka",
+            desc: "Three idiots. One financially irresponsible purchase.",
+            value: 100000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 113,
+        },
+        {
+            name: "Miku's Kingdom",
+            desc: "You have acquired an economically questionable kingdom.",
+            value: 250000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 114,
+        },
+        {
+            name: "The Vocaloid Empire",
+            desc: "Your financial decisions have gone too far.",
+            value: 500000000000,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 115,
+        },
+        {
+            name: "Hatsune Miku",
+            desc: "The ultimate Miku. Was it worth it?",
+            value: 3939393939393,
+            available: true,
+            effects: {
+                consumable: false,
+            },
+            id: 116,
         },
         {
             name: "Lootbox 1",
