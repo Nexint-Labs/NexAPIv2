@@ -200,6 +200,39 @@ const hourlyPerformance = analytics.define('hourlyPerformance', {
     ]
 });
 
+const hourlyBotStats = analytics.define('hourlyBotStats', {
+    botId: {
+        type: Sequelize.STRING,
+        allowNull: false
+    },
+    hour: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    },
+    guilds: {
+        type: Sequelize.INTEGER,
+        allowNull: false
+    },
+    members: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    },
+    observedAt: {
+        type: Sequelize.BIGINT,
+        allowNull: false
+    }
+}, {
+    indexes: [
+        {
+            unique: true,
+            fields: ['botId', 'hour']
+        },
+        {
+            fields: ['hour']
+        }
+    ]
+});
+
 module.exports = {
     analytics,
     usage,
@@ -207,6 +240,7 @@ module.exports = {
     hourlyUsage,
     dailyBotStats,
     hourlyPerformance,
+    hourlyBotStats,
 
     async execute() {
         await usage.sync();
@@ -214,6 +248,7 @@ module.exports = {
         await hourlyUsage.sync();
         await dailyBotStats.sync();
         await hourlyPerformance.sync();
+        await hourlyBotStats.sync();
     },
 
     async close() {
