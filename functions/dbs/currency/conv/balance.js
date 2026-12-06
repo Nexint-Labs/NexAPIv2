@@ -1,6 +1,5 @@
 const { balance } = require("#preload/db/currency");
-
-
+const { log } = require("@nexint/lumina/core/log.mjs");
 
 /**
  * Convert name to ID
@@ -28,14 +27,13 @@ const convNameToID = async function (name) {
         return {
             error: false,
             status: 200,
-            title: "Balance Name",
-            desc: `Balance name:`,
-            content: balanceUser.name
+            title: "Balance ID",
+            desc: `Balance ID:`,
+            content: balanceUser.userId
         }
     } catch (error) {
         // Some error has occured lol
         log.error("A server error has happened while trying to query the balance.", error)
-        console.error(error)
         return {
             error: true,
             status: 500,
