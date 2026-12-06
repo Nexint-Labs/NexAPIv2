@@ -16,6 +16,9 @@ const {
 const {
     getAnalyticsBots
 } = require("#functions/dbs/analytics/bots");
+const {
+    getPerformance
+} = require("#functions/dbs/analytics/performance");
 
 const router = express.Router();
 const jsonParser = bodyParser.json();
@@ -276,6 +279,52 @@ router.query('/growth', jsonParser, async (req, res) => {
         botId,
         period,
         groupBy
+    );
+
+    res.status(result.status).json(result);
+});
+
+router.query('/performance', jsonParser, async (req, res) => {
+    if (!authReq(req, res)) return;
+
+    const {
+        botId = null,
+        module = null,
+        period = "24h"
+    } = req.body ?? {};
+
+    if (
+        (botId !== null &&
+            (typeof botId !== "string" ||
+             !/^\d{17,20}$/.test(botId))) ||
+
+        (module !== null &&
+            (typeof module !== "string" ||
+             !module.trim()))
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid bot ID or module.",
+            content: null
+        });
+    }
+
+    if (!["24h", "7d", "30d", "90d"].includes(period)) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid performance period.",
+            content: null
+        });
+    }
+
+    const result = await getPerformance(
+        botId,
+        period,
+        module
     );
 
     res.status(result.status).json(result);
