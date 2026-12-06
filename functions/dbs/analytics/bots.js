@@ -3,7 +3,9 @@ const {
     dailyBotStats,
     hourlyPerformance
 } = require("#preload/db/analytics");
-
+const {
+    getRegisteredBots
+} = require("#functions/dbs/analytics/registeredBots");
 const {
     getServices
 } = require("#functions/api/serviceRegistry");
@@ -68,6 +70,14 @@ const getAnalyticsBots = async function () {
                 service.discord.botId,
                 service.name,
                 service.discord.color
+            );
+        }
+
+        const registeredBots = getRegisteredBots();
+
+        for (const bot of bots) {
+            bot.registered = registeredBots.some(
+                entry => entry.id === bot.id
             );
         }
 

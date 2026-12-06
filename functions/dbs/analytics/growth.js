@@ -2,6 +2,9 @@ const {
     dailyBotStats,
     hourlyBotStats
 } = require("#preload/db/analytics");
+const {
+    getRegisteredBots
+} = require("#functions/dbs/analytics/registeredBots");
 
 const { Op } = require("sequelize");
 const { log } = require("#functions/core/log.mjs");
@@ -60,15 +63,22 @@ const getGrowth = async function (
         const end = Math.floor(now / interval) * interval;
         const start = end - ((count - 1) * interval);
 
+        const registeredBots = getRegisteredBots();
+
+        let botIds = registeredBots.map(bot => bot.id);
+
+        if (botId) {
+            botIds = [botId];
+        }
+
         const where = {
             [field]: {
                 [Op.between]: [start, end]
+            },
+            botId: {
+                [Op.in]: botIds
             }
         };
-
-        if (botId) {
-            where.botId = botId;
-        }
 
         const rows = await model.findAll({
             where,
@@ -84,16 +94,9 @@ const getGrowth = async function (
         });
 
         const buckets = {};
-        const bots = new Set();
-
-        if (botId) {
-            bots.add(botId);
-        }
 
         for (const row of rows) {
             const timestamp = Number(row[field]);
-
-            bots.add(row.botId);
 
             if (!buckets[timestamp]) {
                 buckets[timestamp] = {};
@@ -106,7 +109,6 @@ const getGrowth = async function (
             };
         }
 
-        const botIds = [...bots];
         const history = [];
 
         for (
