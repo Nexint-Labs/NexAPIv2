@@ -1,12 +1,41 @@
 const {
     analytics,
-    dailyBotStats
+    dailyBotStats,
+    hourlyBotStats
 } = require("#preload/db/analytics");
 
 const { Transaction } = require("sequelize");
 const { log } = require("#functions/core/log.mjs");
 
 const lastRecorded = {};
+
+const recordSnapshot = async function (
+    model,
+    where,
+    stats,
+    observedAt,
+    transaction
+) {
+    const [record, created] = await model.findOrCreate({
+        where,
+        defaults: {
+            guilds: stats.guilds,
+            members: stats.members,
+            observedAt
+        },
+        transaction
+    });
+
+    if (!created && Number(record.observedAt) < observedAt) {
+        await record.update({
+            guilds: stats.guilds,
+            members: stats.members,
+            observedAt
+        }, {
+            transaction
+        });
+    }
+};
 
 const recordBotStats = async function (stats) {
     try {
@@ -23,32 +52,32 @@ const recordBotStats = async function (stats) {
         }
 
         const day = Math.floor(observedAt / 86400000) * 86400000;
+        const hour = Math.floor(observedAt / 3600000) * 3600000;
 
         await analytics.transaction({
             type: Transaction.TYPES.IMMEDIATE
         }, async t => {
-            const [record, created] = await dailyBotStats.findOrCreate({
-                where: {
+            await recordSnapshot(
+                dailyBotStats,
+                {
                     botId: stats.botId,
                     day
                 },
-                defaults: {
-                    guilds: stats.guilds,
-                    members: stats.members,
-                    observedAt
-                },
-                transaction: t
-            });
+                stats,
+                observedAt,
+                t
+            );
 
-            if (!created && Number(record.observedAt) < observedAt) {
-                await record.update({
-                    guilds: stats.guilds,
-                    members: stats.members,
-                    observedAt
-                }, {
-                    transaction: t
-                });
-            }
+            await recordSnapshot(
+                hourlyBotStats,
+                {
+                    botId: stats.botId,
+                    hour
+                },
+                stats,
+                observedAt,
+                t
+            );
         });
 
         if (!(lastRecorded[stats.botId] >= observedAt)) {
@@ -58,7 +87,7 @@ const recordBotStats = async function (stats) {
         return true;
 
     } catch (error) {
-        log.error("Failed to record daily bot statistics.", error);
+        log.error("Failed to record bot statistics.", error);
         return false;
     }
 };
