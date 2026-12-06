@@ -113,6 +113,20 @@ router.post('/usage', jsonParser, async (req, res) => {
         }
     }
 
+    if (
+        acknowledgementDuration !== null &&
+        responseDuration !== null &&
+        acknowledgementDuration > responseDuration
+    ) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid interaction timing order.",
+            content: null
+        });
+    }
+
     const result = await addUsage(
         botId,
         userId,
