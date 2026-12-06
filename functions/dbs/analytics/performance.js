@@ -245,7 +245,6 @@ const getPerformance = async function (
                 "maxDuration",
                 "histogram"
             ],
-            raw: true
         });
 
         const total = createAggregate();
