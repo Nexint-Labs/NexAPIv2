@@ -146,59 +146,70 @@ const dailyBotStats = analytics.define('dailyBotStats', {
 });
 
 // Hourly aggregate command performance.
-const hourlyPerformance = analytics.define('hourlyPerformance', {
-    botId: {
-        type: Sequelize.STRING,
-        allowNull: false
-    },
-    module: {
-        type: Sequelize.STRING,
-        allowNull: false,
-        defaultValue: 'unclassified'
-    },
-    hour: {
-        type: Sequelize.BIGINT,
-        allowNull: false
-    },
-    executions: {
-        type: Sequelize.BIGINT,
-        allowNull: false,
-        defaultValue: 0
-    },
-    errors: {
-        type: Sequelize.BIGINT,
-        allowNull: false,
-        defaultValue: 0
-    },
-    totalDuration: {
-        type: Sequelize.BIGINT,
-        allowNull: false,
-        defaultValue: 0
-    },
-    minDuration: {
-        type: Sequelize.BIGINT,
-        allowNull: true
-    },
-    maxDuration: {
-        type: Sequelize.BIGINT,
-        allowNull: true
-    },
-    histogram: {
-        type: Sequelize.JSON,
-        allowNull: false,
-        defaultValue: {}
-    }
-}, {
-    indexes: [
-        {
-            unique: true,
-            fields: ['botId', 'module', 'hour']
+const createPerformanceModel = function (name) {
+    return analytics.define(name, {
+        botId: {
+            type: Sequelize.STRING,
+            allowNull: false
         },
-        {
-            fields: ['hour']
+        module: {
+            type: Sequelize.STRING,
+            allowNull: false,
+            defaultValue: 'unclassified'
+        },
+        hour: {
+            type: Sequelize.BIGINT,
+            allowNull: false
+        },
+        executions: {
+            type: Sequelize.BIGINT,
+            allowNull: false,
+            defaultValue: 0
+        },
+        errors: {
+            type: Sequelize.BIGINT,
+            allowNull: false,
+            defaultValue: 0
+        },
+        totalDuration: {
+            type: Sequelize.BIGINT,
+            allowNull: false,
+            defaultValue: 0
+        },
+        minDuration: {
+            type: Sequelize.BIGINT,
+            allowNull: true
+        },
+        maxDuration: {
+            type: Sequelize.BIGINT,
+            allowNull: true
+        },
+        histogram: {
+            type: Sequelize.JSON,
+            allowNull: false,
+            defaultValue: {}
         }
-    ]
-});
+    }, {
+        indexes: [
+            {
+                unique: true,
+                fields: ['botId', 'module', 'hour']
+            },
+            {
+                fields: ['hour']
+            }
+        ]
+    });
+};
+
+const hourlyPerformance =
+    createPerformanceModel('hourlyPerformance');
+
+const hourlyAcknowledgement =
+    createPerformanceModel('hourlyAcknowledgement');
+
+const hourlyResponse =
+    createPerformanceModel('hourlyResponse');
 
 const hourlyBotStats = analytics.define('hourlyBotStats', {
     botId: {
@@ -241,6 +252,8 @@ module.exports = {
     dailyBotStats,
     hourlyPerformance,
     hourlyBotStats,
+    hourlyAcknowledgement,
+    hourlyResponse,
 
     async execute() {
         await usage.sync();
@@ -249,6 +262,8 @@ module.exports = {
         await dailyBotStats.sync();
         await hourlyPerformance.sync();
         await hourlyBotStats.sync();
+        await hourlyAcknowledgement.sync();
+        await hourlyResponse.sync();
     },
 
     async close() {

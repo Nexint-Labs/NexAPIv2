@@ -25,7 +25,9 @@ const addUsage = async function (
     name,
     module = "unclassified",
     duration = null,
-    failed = false
+    failed = false,
+    acknowledgementDuration = null,
+    responseDuration = null
 ) {
     try {
         const optedOut = await getOptOut(userId);
@@ -58,7 +60,32 @@ const addUsage = async function (
                     hour,
                     duration,
                     failed,
-                    t
+                    t,
+                    "execution"
+                );
+            }
+
+            if (acknowledgementDuration !== null) {
+                await recordPerformance(
+                    botId,
+                    module,
+                    hour,
+                    acknowledgementDuration,
+                    failed,
+                    t,
+                    "acknowledgement"
+                );
+            }
+
+            if (responseDuration !== null) {
+                await recordPerformance(
+                    botId,
+                    module,
+                    hour,
+                    responseDuration,
+                    failed,
+                    t,
+                    "response"
                 );
             }
 

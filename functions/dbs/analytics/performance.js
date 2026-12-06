@@ -1,5 +1,7 @@
 const {
-    hourlyPerformance
+    hourlyPerformance,
+    hourlyAcknowledgement,
+    hourlyResponse
 } = require("#preload/db/analytics");
 const { Op } = require("sequelize");
 const { log } = require("#functions/core/log.mjs");
@@ -18,6 +20,22 @@ const durationBuckets = [
     30000
 ];
 
+const getPerformanceModel = function (metric) {
+    switch (metric) {
+        case "execution":
+            return hourlyPerformance;
+
+        case "acknowledgement":
+            return hourlyAcknowledgement;
+
+        case "response":
+            return hourlyResponse;
+
+        default:
+            throw new Error("Invalid performance metric.");
+    }
+};
+
 const getDurationBucket = function (duration) {
     for (const bucket of durationBuckets) {
         if (duration <= bucket) {
@@ -34,9 +52,12 @@ const recordPerformance = async function (
     hour,
     duration,
     failed,
-    transaction
+    transaction,
+    metric = "execution"
 ) {
-    const [record] = await hourlyPerformance.findOrCreate({
+    const model = getPerformanceModel(metric);
+
+    const [record] = await model.findOrCreate({
         where: {
             botId,
             module,
@@ -193,9 +214,12 @@ const performancePeriods = {
 const getPerformance = async function (
     botId = null,
     period = "24h",
-    module = null
+    module = null,
+    metric = "execution"
 ) {
     try {
+        const model = getPerformanceModel(metric);
+
         if (!Object.hasOwn(performancePeriods, period)) {
             return {
                 error: true,
@@ -232,7 +256,7 @@ const getPerformance = async function (
             where.module = module;
         }
 
-        const rows = await hourlyPerformance.findAll({
+        const rows = await model.findAll({
             where,
             attributes: [
                 "botId",
@@ -244,7 +268,7 @@ const getPerformance = async function (
                 "minDuration",
                 "maxDuration",
                 "histogram"
-            ],
+            ]
         });
 
         const total = createAggregate();
@@ -318,6 +342,7 @@ const getPerformance = async function (
             content: {
                 botId,
                 module,
+                metric,
                 period,
                 interval,
                 start,

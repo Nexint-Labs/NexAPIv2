@@ -32,7 +32,9 @@ router.post('/usage', jsonParser, async (req, res) => {
         name,
         module,
         duration = null,
-        failed = false
+        failed = false,
+        acknowledgementDuration = null,
+        responseDuration = null
     } = req.body ?? {};
 
     if (
@@ -48,6 +50,7 @@ router.post('/usage', jsonParser, async (req, res) => {
             content: null
         });
     }
+
 
     if (module !== undefined && (typeof module !== "string" || !module.trim())) {
         return res.status(400).json({
@@ -88,13 +91,37 @@ router.post('/usage', jsonParser, async (req, res) => {
         });
     }
 
+    for (const value of [
+        acknowledgementDuration,
+        responseDuration
+    ]) {
+        if (value === null) continue;
+
+        if (
+            !Number.isSafeInteger(value) ||
+            value < 0 ||
+            duration === null ||
+            value > duration
+        ) {
+            return res.status(400).json({
+                error: true,
+                status: 400,
+                title: "Malformed Request",
+                desc: "Invalid interaction duration.",
+                content: null
+            });
+        }
+    }
+
     const result = await addUsage(
         botId,
         userId,
         name,
         module,
         duration,
-        failed
+        failed,
+        acknowledgementDuration,
+        responseDuration
     );
 
     res.status(result.status).json(result);
@@ -290,17 +317,32 @@ router.query('/performance', jsonParser, async (req, res) => {
     const {
         botId = null,
         module = null,
-        period = "24h"
+        period = "24h",
+        metric = "execution"
     } = req.body ?? {};
+
+    if (![
+        "execution",
+        "acknowledgement",
+        "response"
+    ].includes(metric)) {
+        return res.status(400).json({
+            error: true,
+            status: 400,
+            title: "Malformed Request",
+            desc: "Invalid performance metric.",
+            content: null
+        });
+    }
 
     if (
         (botId !== null &&
             (typeof botId !== "string" ||
-             !/^\d{17,20}$/.test(botId))) ||
+                !/^\d{17,20}$/.test(botId))) ||
 
         (module !== null &&
             (typeof module !== "string" ||
-             !module.trim()))
+                !module.trim()))
     ) {
         return res.status(400).json({
             error: true,
@@ -324,7 +366,8 @@ router.query('/performance', jsonParser, async (req, res) => {
     const result = await getPerformance(
         botId,
         period,
-        module
+        module,
+        metric
     );
 
     res.status(result.status).json(result);
