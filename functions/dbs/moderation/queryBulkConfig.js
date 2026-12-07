@@ -66,7 +66,9 @@ const queryBulkConfig = async function (guildId) {
         };
 
         const bypassConfig = {
-            logging: []
+            logging: [],
+            links: [],
+            invite: []
         };
 
         for (const restriction of restrictions) {
@@ -89,13 +91,17 @@ const queryBulkConfig = async function (guildId) {
                 continue;
             }
 
-            if (
-                channel.category ===
-                `bypass:logging:${channel.channelId}`
-            ) {
-                bypassConfig.logging.push(
-                    channel.channelId
-                );
+            for (const category of Object.keys(bypassConfig)) {
+                if (
+                    channel.category ===
+                    `bypass:${category}:${channel.channelId}`
+                ) {
+                    bypassConfig[category].push(
+                        channel.channelId
+                    );
+
+                    break;
+                }
             }
         }
 
