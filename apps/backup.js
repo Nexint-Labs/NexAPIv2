@@ -6,6 +6,8 @@ const {
     pruneBackups
 } = require("#functions/backup/createBackup");
 
+const { uploadBackup } = require("#functions/backup/uploadBackup");
+
 let config = require("#config/core/backup");
 
 let timer = null;
@@ -95,6 +97,35 @@ const backup = async function () {
                 `Backup completed in ${elapsed}ms. ` +
                 `${manifest.files.length} files saved.`
             );
+
+            if (currentConfig.remote?.enabled) {
+                try {
+                    const backups = await listBackups(currentConfig);
+
+                    for (const entry of backups) {
+
+                        const uploadSignal = AbortSignal.any([
+                            signal,
+                            AbortSignal.timeout(30000)
+                        ]);
+
+                        const uploaded = await uploadBackup(
+                            currentConfig,
+                            entry.manifest,
+                            uploadSignal
+                        );
+
+                        if (uploaded) {
+                            log.success(
+                                `Uploaded backup ${entry.manifest.id} to R2.`
+                            );
+                        }
+                    }
+
+                } catch (error) {
+                    log.error("Failed to upload backups to R2.", error);
+                }
+            }
 
             try {
                 const removed = await pruneBackups(

@@ -14,5 +14,10 @@ module.exports = {
     },
 
     busyTimeout: 5000,
-    shutdownTimeout: 10000
+    shutdownTimeout: 10000,
+
+    remote: {
+        enabled: true,
+        bucket: process.env.BACKUP_R2_BUCKET
+    }
 };
