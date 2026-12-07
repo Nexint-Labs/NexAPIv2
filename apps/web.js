@@ -6,6 +6,8 @@ const { log } = require('#functions/core/log.mjs');
 const { token } = require('#config/core/api');
 const { timingSafeEqual } = require("node:crypto");
 
+let closing = null;
+
 const app = express();
 const server = createServer(app);
 const wss = new WebSocket.Server({
@@ -55,7 +57,7 @@ module.exports = {
         } else if (token.length < 8) {
             log.error("Token length is not big enough.", new Error("Token is too small."));
         }
-        
+
         await new Promise((resolve, reject) => {
             const onError = (error) => {
                 server.off("listening", onListening);
@@ -75,22 +77,49 @@ module.exports = {
     },
 
     async close() {
-        // Terminate WebSocket clients
-        for (const client of wss.clients) {
-            client.terminate();
+        if (closing) {
+            return closing;
         }
 
-        // Close WebSocket server
-        await new Promise((resolve, reject) => {
-            wss.close(error => {
-                if (error) reject(error);
-                else resolve();
+        closing = (async function () {
+
+            log.info("Closing WebSocket server...");
+
+            for (const client of wss.clients) {
+                client.terminate();
+            }
+
+            await new Promise((resolve, reject) => {
+                wss.close(error => {
+                    if (error) reject(error);
+                    else resolve();
+                });
             });
-        });
 
-        // Close HTTP server
-        if (server.listening) {
-            await server[Symbol.asyncDispose]();
-        }
+            log.success("WebSocket server closed.");
+
+            if (server.listening) {
+
+                log.info("Closing HTTP server...");
+
+                const pending = server[Symbol.asyncDispose]();
+
+                const timeout = setTimeout(() => {
+                    log.warn("Forcing remaining HTTP connections closed.");
+                    server.closeAllConnections();
+                }, 5000);
+
+                try {
+                    await pending;
+                } finally {
+                    clearTimeout(timeout);
+                }
+
+                log.success("HTTP server closed.");
+            }
+
+        })();
+
+        return closing;
     }
 }
