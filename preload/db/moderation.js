@@ -163,7 +163,59 @@ const chatRevive = modv2.define('chatRevive', {
         defaultValue: 0,
     },
 });
+const wordFilters = modv2.define("wordFilters", {
+    guildId: {
+        type: Sequelize.STRING,
+        allowNull: false
+    },
+    channelId: {
+        type: Sequelize.STRING,
+        allowNull: false,
+        defaultValue: "global"
+    },
+    word: {
+        type: Sequelize.STRING,
+        allowNull: false
+    },
+    strict: {
+        type: Sequelize.BOOLEAN,
+        allowNull: false,
+        defaultValue: true
+    }
+}, {
+    indexes: [{
+        unique: true,
+        fields: ["guildId", "channelId", "word"]
+    }]
+});
 
+const spamProtection = modv2.define("spamProtection", {
+    guildId: {
+        type: Sequelize.STRING,
+        primaryKey: true,
+        allowNull: false
+    },
+    log: {
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        defaultValue: 4
+    },
+    delete: {
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        defaultValue: 6
+    },
+    warn: {
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        defaultValue: 7
+    },
+    window: {
+        type: Sequelize.INTEGER,
+        allowNull: false,
+        defaultValue: 2
+    }
+});
 
 module.exports = {
     // Database instances
@@ -177,6 +229,8 @@ module.exports = {
     moderationCases,
     moderationCounters,
     chatRevive,
+    wordFilters,
+    spamProtection,
 
     async execute() {
         await moderation.sync();
@@ -186,6 +240,8 @@ module.exports = {
         await moderationCases.sync();
         await moderationCounters.sync();
         await chatRevive.sync();
+        await wordFilters.sync();
+        await spamProtection.sync();
     },
     async close(){
         await modv2.close();

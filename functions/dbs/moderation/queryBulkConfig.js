@@ -3,7 +3,9 @@ const {
     modChannels,
     joinMessage,
     leaveMessage,
-    chatRevive
+    chatRevive,
+    wordFilters,
+    spamProtection
 } = require("#preload/db/moderation");
 
 const queryBulkConfig = async function (guildId) {
@@ -13,7 +15,9 @@ const queryBulkConfig = async function (guildId) {
             channels,
             join,
             leave,
-            revive
+            revive,
+            filters,
+            spam
         ] = await Promise.all([
             moderation.findAll({
                 where: { guildId }
@@ -27,7 +31,25 @@ const queryBulkConfig = async function (guildId) {
             leaveMessage.findOne({
                 where: { guildId }
             }),
-            chatRevive.findByPk(guildId)
+            chatRevive.findByPk(guildId),
+            wordFilters.findAll({
+                where: { guildId },
+                attributes: [
+                    "word",
+                    "strict",
+                    "channelId"
+                ],
+                raw: true
+            }),
+            spamProtection.findByPk(guildId, {
+                attributes: [
+                    "log",
+                    "delete",
+                    "warn",
+                    "window"
+                ],
+                raw: true
+            })
         ]);
 
         const moderationConfig = {
@@ -88,7 +110,15 @@ const queryBulkConfig = async function (guildId) {
                 bypass: bypassConfig,
                 join,
                 leave,
-                revive
+                revive,
+                spam,
+                wordFilters: filters.map(filter => ({
+                    word: filter.word,
+                    strict: filter.strict,
+                    channelId: filter.channelId === "global"
+                        ? null
+                        : filter.channelId
+                }))
             }
         };
 
