@@ -93,6 +93,8 @@ const addOptOut = async function (userId, name) {
             const { delNotif } = require("../notif/notifUser");
             const { delAction } = require("../action/handleAction");
             const { delUserUsage } = require("../analytics/usage");
+            const { deleteMarriageData } = require("../../marriageDbs/marry");
+            const { delUserSettings } = require("../settings/userSettings");
 
             const delCurrency = async function (userId, name) {
                 const result = await currency.transaction(async t => {
@@ -117,7 +119,9 @@ const addOptOut = async function (userId, name) {
                 await delAction(userId),
                 await delCurrency(userId, name),
                 await delItem(userId, name),
-                await delUserUsage(userId)
+                await delUserUsage(userId),
+                await deleteMarriageData(userId),
+                await delUserSettings(userId)
             ];
 
             for (const result of results) {

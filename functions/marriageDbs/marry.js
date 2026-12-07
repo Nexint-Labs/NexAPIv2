@@ -263,9 +263,60 @@ const deleteMarriage = async function (userId, transaction = null) {
     }
 }
 
+const deleteMarriageData = async function (userId) {
+    try {
+        await marryDB.transaction({
+            type: Transaction.TYPES.IMMEDIATE
+        }, async t => {
+            const member = await marriageMember.findOne({
+                where: { userId },
+                transaction: t
+            });
+
+            if (member) {
+                await marriage.destroy({
+                    where: {
+                        id: member.marriageId
+                    },
+                    transaction: t
+                });
+            }
+
+            await propose.destroy({
+                where: {
+                    [Op.or]: [
+                        { proposeId: userId },
+                        { receiveId: userId }
+                    ]
+                },
+                transaction: t
+            });
+        });
+
+        return {
+            error: false,
+            status: 200,
+            title: "Marriage Data",
+            desc: "Deleted user marriage data.",
+            content: null
+        };
+    } catch (error) {
+        console.error("Marriage data deletion error:", error);
+
+        return {
+            error: true,
+            status: 500,
+            title: "Server Error",
+            desc: "Failed to delete marriage data.",
+            content: null
+        };
+    }
+};
+
 
 module.exports = {
     createMarriage,
     getMarriage,
-    deleteMarriage
+    deleteMarriage,
+    deleteMarriageData
 };

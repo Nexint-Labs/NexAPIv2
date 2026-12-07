@@ -1,6 +1,7 @@
 const config = require("#config/settings/user");
 const { settingsDB, userSettings } = require("#preload/db/settings");
 const { Transaction } = require("sequelize");
+const { getOptOut } = require("#functions/dbs/optOut/optOutUser");
 
 const resolveSettings = function (stored = {}) {
     const settings = {};
@@ -34,6 +35,22 @@ const validateSettings = function (settings) {
 
 const getUserSettings = async function (userId) {
     try {
+        const optedOut = await getOptOut(userId);
+
+        if (optedOut.error) {
+            return optedOut;
+        }
+
+        if (optedOut.content !== false) {
+            return {
+                error: false,
+                status: 200,
+                title: "User Settings",
+                desc: "Retrieved default user settings.",
+                content: resolveSettings()
+            };
+        }
+
         const row = await userSettings.findByPk(userId);
 
         return {
@@ -66,7 +83,23 @@ const setUserSettings = async function (userId, settings) {
     }
 
     try {
-        return await settingsDB.transaction(async (transaction) => {
+        const optedOut = await getOptOut(userId);
+
+        if (optedOut.error) {
+            return optedOut;
+        }
+
+        if (optedOut.content !== false) {
+            return {
+                error: true,
+                status: 403,
+                title: "Opted Out",
+                desc: "You must opt in to save user settings.",
+                content: null
+            };
+        }
+
+        return await settingsDB.transaction(async transaction => {
             const row = await userSettings.findByPk(userId, {
                 transaction
             });
