@@ -1,6 +1,11 @@
 const {
+    modv2,
     wordFilters
 } = require("#preload/db/moderation");
+
+const { Transaction } = require("sequelize");
+
+const MAX_WORD_FILTERS = 100;
 
 const enableWordFilter = async function (
     guildId,
@@ -9,20 +14,55 @@ const enableWordFilter = async function (
     channelId = null
 ) {
     try {
-        await wordFilters.upsert({
+        const settings = {
             guildId,
             word: word.trim().toLowerCase(),
-            strict,
             channelId: channelId ?? "global"
+        };
+
+        return await modv2.transaction({
+            type: Transaction.TYPES.IMMEDIATE
+        }, async transaction => {
+
+            const existing = await wordFilters.findOne({
+                where: settings,
+                transaction
+            });
+
+            // Only enforce the limit for new rules.
+            if (!existing) {
+                const count = await wordFilters.count({
+                    where: { guildId },
+                    transaction
+                });
+
+                if (count >= MAX_WORD_FILTERS) {
+                    return {
+                        error: true,
+                        status: 409,
+                        title: "Word Filtering",
+                        desc: `You can configure a maximum of ${MAX_WORD_FILTERS} custom word filters per server.`,
+                        content: null
+                    };
+                }
+            }
+
+            await wordFilters.upsert({
+                ...settings,
+                strict
+            }, {
+                transaction
+            });
+
+            return {
+                error: false,
+                status: 200,
+                title: "Word Filtering",
+                desc: "Word filter configured.",
+                content: null
+            };
         });
 
-        return {
-            error: false,
-            status: 200,
-            title: "Word Filtering",
-            desc: "Word filter configured.",
-            content: null
-        };
     } catch (error) {
         return {
             error: true,
