@@ -30,6 +30,9 @@ router.get('/', jsonParser, async (req, res) => {
 // Wack behavior, absolutely. I don't know what I'm doing :)
 router.query('/', jsonParser, async (req, res) => {
 
+    // Authenticate
+    if (!authReq(req, res)) return;
+
     // Get the request
     let request = req.body;
 

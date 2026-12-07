@@ -48,7 +48,7 @@ const expGain = async function (userId, name) {
 
                 await bank.update(
                     {
-                        maxValue: Math.floor(bank.maxValue * 1.2)
+                        maxValue: Math.floor(bank.maxValue * 1.1)
                     },
                     {
                         transaction: t

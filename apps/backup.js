@@ -17,6 +17,9 @@ let controller = null;
 let lastSuccess = null;
 let lastError = null;
 
+let lastRemoteSuccess = null;
+let lastRemoteError = null;
+
 let closing = false;
 
 const clearTimer = function () {
@@ -34,7 +37,7 @@ const schedule = function (delay) {
     timer = setTimeout(async () => {
         timer = null;
 
-        await backup();
+        await backup(false);
     }, Math.max(0, delay));
 
     timer.unref();
@@ -43,24 +46,119 @@ const schedule = function (delay) {
 const scheduleNext = function () {
     if (closing || !config.enabled) return;
 
-    if (lastError) {
-        schedule(config.retryInterval);
-        return;
-    }
+    if (lastError || !lastSuccess) {
+        if (lastError) {
+            schedule(config.retryInterval);
+        } else {
+            schedule(0);
+        }
 
-    if (!lastSuccess) {
-        schedule(0);
         return;
     }
 
     const elapsed = Date.now() - lastSuccess;
-
-    schedule(
-        Math.max(0, config.interval - elapsed)
+    const nextLocal = Math.max(
+        0,
+        config.interval - elapsed
     );
+
+    if (config.remote?.enabled) {
+        if (lastRemoteError) {
+            schedule(
+                Math.min(
+                    nextLocal,
+                    config.retryInterval
+                )
+            );
+
+            return;
+        }
+
+        if (!lastRemoteSuccess) {
+            schedule(0);
+            return;
+        }
+    }
+
+    schedule(nextLocal);
 };
 
-const backup = async function () {
+/**
+ * Upload all pending backups to R2.
+ */
+const syncRemoteBackups = async function (
+    currentConfig,
+    signal
+) {
+    try {
+        const backups = await listBackups(currentConfig);
+
+        let uploadError = null;
+
+        for (const entry of backups) {
+            signal.throwIfAborted();
+
+            try {
+                const uploadSignal = AbortSignal.any([
+                    signal,
+                    AbortSignal.timeout(30000)
+                ]);
+
+                const uploaded = await uploadBackup(
+                    currentConfig,
+                    entry.manifest,
+                    uploadSignal
+                );
+
+                if (uploaded) {
+                    log.success(
+                        `Uploaded backup ${entry.manifest.id} to R2.`
+                    );
+                }
+            } catch (error) {
+                signal.throwIfAborted();
+
+                uploadError = error.message || String(error);
+
+                log.error(
+                    `Failed to upload backup ${entry.manifest.id} to R2.`,
+                    error
+                );
+            }
+        }
+
+        if (uploadError) {
+            lastRemoteError = uploadError;
+            return false;
+        }
+
+        if (backups.length === 0) {
+            throw new Error("No local backups available for upload.");
+        }
+
+        lastRemoteSuccess = Date.now();
+        lastRemoteError = null;
+
+        return true;
+    } catch (error) {
+        lastRemoteError = error.message || String(error);
+
+        log.error(
+            "Failed to synchronize backups with R2.",
+            error
+        );
+
+        return false;
+    }
+};
+
+/**
+ * Create a backup and synchronize remote backups.
+ *
+ * Manual calls always create a local snapshot.
+ * Scheduled calls only create one when required.
+ */
+const backup = async function (forceLocal = true) {
     if (activeBackup) {
         return activeBackup;
     }
@@ -79,54 +177,58 @@ const backup = async function () {
     activeBackup = (async function () {
         const start = performance.now();
 
-        try {
-            log.info("Creating NexAPI backup...");
+        let manifest = null;
 
-            const manifest = await createBackup(
+        try {
+            if (
+                forceLocal ||
+                lastError ||
+                !lastSuccess ||
+                Date.now() - lastSuccess >= currentConfig.interval
+            ) {
+                log.info("Creating NexAPI backup...");
+
+                manifest = await createBackup(
+                    currentConfig,
+                    signal
+                );
+
+                lastSuccess = manifest.completedAt;
+                lastError = null;
+
+                const elapsed =
+                    (performance.now() - start).toFixed(2);
+
+                log.success(
+                    `Backup completed in ${elapsed}ms. ` +
+                    `${manifest.files.length} files saved.`
+                );
+            }
+        } catch (error) {
+            lastError = error.message || String(error);
+
+            log.error(
+                "Failed to create NexAPI backup.",
+                error
+            );
+        }
+
+        if (signal.aborted) {
+            return manifest;
+        }
+
+        let remoteSuccess = true;
+
+        if (currentConfig.remote?.enabled) {
+            remoteSuccess = await syncRemoteBackups(
                 currentConfig,
                 signal
             );
+        }
 
-            lastSuccess = manifest.completedAt;
-            lastError = null;
-
-            const elapsed =
-                (performance.now() - start).toFixed(2);
-
-            log.success(
-                `Backup completed in ${elapsed}ms. ` +
-                `${manifest.files.length} files saved.`
-            );
-
-            if (currentConfig.remote?.enabled) {
-                try {
-                    const backups = await listBackups(currentConfig);
-
-                    for (const entry of backups) {
-
-                        const uploadSignal = AbortSignal.any([
-                            signal,
-                            AbortSignal.timeout(30000)
-                        ]);
-
-                        const uploaded = await uploadBackup(
-                            currentConfig,
-                            entry.manifest,
-                            uploadSignal
-                        );
-
-                        if (uploaded) {
-                            log.success(
-                                `Uploaded backup ${entry.manifest.id} to R2.`
-                            );
-                        }
-                    }
-
-                } catch (error) {
-                    log.error("Failed to upload backups to R2.", error);
-                }
-            }
-
+        // Preserve pending backups until remote synchronization
+        // succeeds. Local-only backups retain normal pruning.
+        if (remoteSuccess && !signal.aborted) {
             try {
                 const removed = await pruneBackups(
                     currentConfig,
@@ -144,18 +246,9 @@ const backup = async function () {
                     error
                 );
             }
-
-            return manifest;
-        } catch (error) {
-            lastError = error.message;
-
-            log.error(
-                "Failed to create NexAPI backup.",
-                error
-            );
-
-            return null;
         }
+
+        return manifest;
     })();
 
     try {
@@ -164,6 +257,13 @@ const backup = async function () {
         activeBackup = null;
         controller = null;
 
+        // A refresh may have changed the remote configuration
+        // while the backup was running.
+        if (currentConfig !== config) {
+            lastRemoteSuccess = null;
+            lastRemoteError = null;
+        }
+
         scheduleNext();
     }
 };
@@ -171,6 +271,9 @@ const backup = async function () {
 const execute = async function () {
     closing = false;
     lastError = null;
+
+    lastRemoteSuccess = null;
+    lastRemoteError = null;
 
     if (!config.enabled) {
         log.info("NexAPI backups are disabled.");
@@ -193,7 +296,7 @@ const execute = async function () {
             "NexAPI backup scheduler initialized."
         );
     } catch (error) {
-        lastError = error.message;
+        lastError = error.message || String(error);
 
         log.error(
             "Failed to initialize backup scheduler.",
@@ -209,6 +312,9 @@ const refresh = async function () {
 
     clearTimer();
 
+    lastRemoteSuccess = null;
+    lastRemoteError = null;
+
     if (!activeBackup) {
         scheduleNext();
     }
@@ -218,6 +324,20 @@ const health = function () {
     if (!config.enabled) return true;
 
     if (lastError) return false;
+
+    if (config.remote?.enabled) {
+        if (lastRemoteError) return false;
+        if (!lastRemoteSuccess) return false;
+
+        const remoteAge = Date.now() - lastRemoteSuccess;
+
+        if (
+            remoteAge >
+            config.interval + config.retryInterval
+        ) {
+            return false;
+        }
+    }
 
     if (!lastSuccess) {
         return activeBackup !== null;
@@ -261,8 +381,13 @@ const getStatus = function () {
     return {
         enabled: config.enabled,
         running: activeBackup !== null,
+
         lastSuccess,
-        lastError
+        lastError,
+
+        remoteEnabled: Boolean(config.remote?.enabled),
+        lastRemoteSuccess,
+        lastRemoteError
     };
 };
 
