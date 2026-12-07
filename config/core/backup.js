@@ -4,13 +4,13 @@ module.exports = {
     source: "databases",
     destination: "backups",
 
-    interval: 60 * 1000,
-    retryInterval: 15 * 1000,
+    interval: 60 * 60 * 1000,
+    retryInterval: 5 * 60 * 1000,
 
     retention: {
-        recent: 2,
-        daily: 0,
-        monthly: 0
+        recent: 24,
+        daily: 30,
+        monthly: 12
     },
 
     busyTimeout: 5000,
