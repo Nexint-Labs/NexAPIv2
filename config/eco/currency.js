@@ -111,7 +111,7 @@ module.exports = {
             maxDays: 2147483648,
             promo: 14,
             promoAmount: 39393,
-            chance: 1
+            chance: 10
         },
         {
             name: "Teto",
@@ -175,6 +175,150 @@ module.exports = {
             promo: 30,
             promoAmount: 60000,
             chance: 500
+        },
+        {
+            name: "Cashier",
+            credit: "Nexint",
+            wage: 8000,
+            maxDays: 14,
+            promo: 10,
+            promoAmount: 3000,
+            chance: 300
+        },
+        {
+            name: "Teacher",
+            credit: "Nexint",
+            wage: 30000,
+            maxDays: 14,
+            promo: 14,
+            promoAmount: 8000,
+            chance: 150
+        },
+        {
+            name: "Accountant",
+            credit: "Nexint",
+            wage: 45000,
+            maxDays: 7,
+            promo: 14,
+            promoAmount: 12000,
+            chance: 100
+        },
+        {
+            name: "Programmer",
+            credit: "Nexint",
+            wage: 65000,
+            maxDays: 7,
+            promo: 21,
+            promoAmount: 20000,
+            chance: 75
+        },
+        {
+            name: "Lawyer",
+            credit: "Nexint",
+            wage: 100000,
+            maxDays: 3,
+            promo: 28,
+            promoAmount: 35000,
+            chance: 30
+        },
+        {
+            name: "Doctor",
+            credit: "Nexint",
+            wage: 150000,
+            maxDays: 3,
+            promo: 30,
+            promoAmount: 50000,
+            chance: 20
+        },
+        {
+            name: "Actuary",
+            credit: "Nexint",
+            wage: 125000,
+            maxDays: 7,
+            promo: 21,
+            promoAmount: 40000,
+            chance: 25
+        },
+        {
+            name: "Game Developer",
+            credit: "Nexint",
+            wage: 40000,
+            maxDays: 14,
+            promo: 10,
+            promoAmount: 15000,
+            chance: 100
+        },
+        {
+            name: "Researcher",
+            credit: "Nexint",
+            wage: 50000,
+            maxDays: 14,
+            promo: 30,
+            promoAmount: 75000,
+            chance: 50
+        },
+        {
+            name: "System Administrator",
+            credit: "Nexint",
+            wage: 80000,
+            maxDays: 3,
+            promo: 14,
+            promoAmount: 20000,
+            chance: 50
+        },
+        {
+            name: "Vibe Coder",
+            credit: "Nexint",
+            wage: 100000,
+            maxDays: 7,
+            promo: 50,
+            promoAmount: -5000,
+            chance: 50
+        },
+        {
+            name: "University Student",
+            credit: "Nexint",
+            wage: -5000,
+            maxDays: 2147483648,
+            promo: 30,
+            promoAmount: 500,
+            chance: 100
+        },
+        {
+            name: "Grass Toucher",
+            credit: "Nexint",
+            wage: 1000000,
+            maxDays: 1,
+            promo: 100,
+            promoAmount: 1000,
+            chance: 5
+        },
+        {
+            name: "Nexint",
+            credit: "Nexint",
+            wage: 0,
+            maxDays: 2147483648,
+            promo: 100,
+            promoAmount: 1,
+            chance: 5
+        },
+        {
+            name: "Unemployed",
+            credit: "Nexint",
+            wage: 0,
+            maxDays: 2147483648,
+            promo: 1,
+            promoAmount: 0,
+            chance: 100
+        },
+        {
+            name: "Professional Job Applicant",
+            credit: "Nexint",
+            wage: 0,
+            maxDays: 2147483648,
+            promo: 1,
+            promoAmount: 0,
+            chance: 1
         },
     ],
     items: [
