@@ -8,8 +8,6 @@ const {
 
 const queryBulkConfig = async function (guildId) {
     try {
-
-        // Query all moderation configurations.
         const [
             restrictions,
             channels,
@@ -32,7 +30,6 @@ const queryBulkConfig = async function (guildId) {
             chatRevive.findByPk(guildId)
         ]);
 
-        // Default moderation configuration.
         const moderationConfig = {
             invite: false,
             links: false,
@@ -40,24 +37,43 @@ const queryBulkConfig = async function (guildId) {
             slurs: false
         };
 
-        // Default logging configuration.
         const channelConfig = {
             modlog: null,
             msglog: null,
             honeypot: null
         };
 
-        // Apply configured moderation restrictions.
+        const bypassConfig = {
+            logging: []
+        };
+
         for (const restriction of restrictions) {
-            if (Object.hasOwn(moderationConfig, restriction.category)) {
+            if (Object.hasOwn(
+                moderationConfig,
+                restriction.category
+            )) {
                 moderationConfig[restriction.category] = true;
             }
         }
 
-        // Apply configured logging channels.
         for (const channel of channels) {
-            if (Object.hasOwn(channelConfig, channel.category)) {
-                channelConfig[channel.category] = channel.channelId;
+            if (Object.hasOwn(
+                channelConfig,
+                channel.category
+            )) {
+                channelConfig[channel.category] =
+                    channel.channelId;
+
+                continue;
+            }
+
+            if (
+                channel.category ===
+                `bypass:logging:${channel.channelId}`
+            ) {
+                bypassConfig.logging.push(
+                    channel.channelId
+                );
             }
         }
 
@@ -69,6 +85,7 @@ const queryBulkConfig = async function (guildId) {
             content: {
                 moderation: moderationConfig,
                 channels: channelConfig,
+                bypass: bypassConfig,
                 join,
                 leave,
                 revive
@@ -80,7 +97,8 @@ const queryBulkConfig = async function (guildId) {
             error: true,
             status: 500,
             title: "Moderation",
-            desc: "Failed to query moderation configuration. " + error.name,
+            desc: "Failed to query moderation configuration. "
+                + error.name,
             content: null
         };
     }
