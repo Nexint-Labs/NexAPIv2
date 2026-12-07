@@ -47,7 +47,7 @@ const beg = async function (userId, name) {
 
             const user = bal.content
 
-            const addedBalance = Math.round(addedCoins * user.multiplier * multi.content)
+            const addedBalance = Math.round(addedCoins * multi.content)
 
             await user.increment('value', {
                 by: addedBalance,
