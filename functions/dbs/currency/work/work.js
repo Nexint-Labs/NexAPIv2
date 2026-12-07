@@ -83,7 +83,7 @@ const work = async function (userId, name) {
 
             const user = bal.content
 
-            const addedBalance = Math.round(addedCoins * user.multiplier * multi.content)
+            const addedBalance = Math.round(addedCoins * multi.content)
 
             const updatedBal = await updateBalance(userId, name, addedBalance, t, true)
 
