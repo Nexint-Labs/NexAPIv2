@@ -198,6 +198,7 @@ router.post("/action", express.json(), async (req, res) => {
 
     try {
         const requestId = randomUUID();
+        const legacy = ws.maintenance == null;
 
         const response = await new Promise((resolve, reject) => {
             const cleanup = function () {
@@ -219,7 +220,9 @@ router.post("/action", express.json(), async (req, res) => {
                     return;
                 }
 
-                if (data.requestId !== requestId) return;
+                if (data.requestId !== requestId) {
+                    if (data.requestId != null || !legacy || data.type !== action) return;
+                }
                 cleanup();
                 resolve(data);
             };
