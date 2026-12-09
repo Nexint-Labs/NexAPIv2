@@ -201,6 +201,8 @@ router.post("/action", express.json(), async (req, res) => {
         const legacy = ws.maintenance == null;
 
         const response = await new Promise((resolve, reject) => {
+            let dispatched = false;
+            let disconnected = false;
             const cleanup = function () {
                 clearTimeout(timeout);
                 ws.off("message", onMessage);
@@ -208,8 +210,11 @@ router.post("/action", express.json(), async (req, res) => {
             };
 
             const onClose = function () {
-                cleanup();
-                reject(new Error("Service disconnected."));
+                disconnected = true;
+                if (dispatched) {
+                    cleanup();
+                    resolve({ type: "unconfirmed", value: "Service disconnected after dispatch; operation may still execute." });
+                }
             };
 
             const onMessage = function (raw) {
@@ -220,6 +225,7 @@ router.post("/action", express.json(), async (req, res) => {
                     return;
                 }
 
+                if (![action, ...(action === "restart" ? ["restart-schedule", "restart-fail", "restart-invalid"] : [])].includes(data.type)) return;
                 if (data.requestId !== requestId) {
                     if (data.requestId != null || !legacy || data.type !== action) return;
                 }
@@ -229,7 +235,11 @@ router.post("/action", express.json(), async (req, res) => {
 
             const timeout = setTimeout(() => {
                 cleanup();
-                reject(new Error("Service acknowledgement timed out."));
+                if (dispatched) {
+                    resolve({ type: "unconfirmed", value: "No acknowledgement received; operation may still execute." });
+                } else {
+                    reject(new Error("Service dispatch timed out."));
+                }
             }, 5000);
 
             ws.on("message", onMessage);
@@ -240,9 +250,20 @@ router.post("/action", express.json(), async (req, res) => {
                 requestId,
                 ...(action === "restart" ? { time, message } : {})
             }), error => {
-                if (!error) return;
-                cleanup();
-                reject(error);
+                if (error) {
+                    cleanup();
+                    reject(error);
+                    return;
+                }
+
+                dispatched = true;
+                if (legacy || disconnected) {
+                    cleanup();
+                    resolve({
+                        type: legacy ? "dispatched" : "unconfirmed",
+                        value: legacy ? "Operation dispatched to legacy service." : "Service disconnected after dispatch; operation may still execute."
+                    });
+                }
             });
         });
 
@@ -258,12 +279,13 @@ router.post("/action", express.json(), async (req, res) => {
             });
         }
 
-        log.event(`Acknowledged ${action} by ${name}.`);
+        const acknowledged = !["dispatched", "unconfirmed"].includes(response.type);
+        log.event(`${action} for ${name}: ${response.type}.`);
 
         return res.status(202).json({
             error: false,
             status: 202,
-            title: "Operation Acknowledged",
+            title: acknowledged ? "Operation Acknowledged" : "Operation Dispatched",
             desc: response.type === "restart-schedule"
                 ? `Maintenance scheduled for ${name}.`
                 : `${name}: ${response.value}`,
@@ -271,6 +293,7 @@ router.post("/action", express.json(), async (req, res) => {
                 name,
                 action,
                 response: response.type,
+                acknowledged,
                 maintenance: ws.maintenance ?? null
             }
         });
@@ -283,7 +306,7 @@ router.post("/action", express.json(), async (req, res) => {
             error: true,
             status: 502,
             title: "Operation Failed",
-            desc: "Service operation was not acknowledged; it may still execute.",
+            desc: "Service dispatch failed or could not be confirmed. Check service status before retrying.",
             content: null
         });
     }
