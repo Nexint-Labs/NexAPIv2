@@ -1,6 +1,7 @@
 
 const express = require("express");
 const WebSocket = require("ws");
+const { randomUUID } = require("node:crypto");
 
 const { app, wss } = require("#apps/web");
 const { authReq } = require("#functions/api/auth");
@@ -44,6 +45,7 @@ const getServiceStatus = function () {
 
             instances.push({
                 ...ws.service,
+                maintenance: ws.maintenance ?? null,
                 status
             });
         }
@@ -139,11 +141,13 @@ router.post("/stream", express.json(), (req, res) => {
 router.post("/action", express.json(), async (req, res) => {
     if (!authReq(req, res)) return;
 
-    const { name, action } = req.body;
+    const { name, action, time = 60, message = ["Server Restart is happening!"] } = req.body;
 
     if (
         typeof name !== "string" ||
-        !operations.includes(action)
+        !operations.includes(action) ||
+        (action === "restart" && (!Number.isInteger(time) || time < 0 || time > 86400 ||
+            !Array.isArray(message) || !message.every(value => typeof value === "string")))
     ) {
         return res.status(400).json({
             error: true,
@@ -180,7 +184,7 @@ router.post("/action", express.json(), async (req, res) => {
 
     const ws = clients[0];
 
-    if (ws.operationPending) {
+    if (ws.operationPending || (ws.maintenance?.active && action !== "restart")) {
         return res.status(409).json({
             error: true,
             status: 409,
@@ -193,29 +197,78 @@ router.post("/action", express.json(), async (req, res) => {
     ws.operationPending = true;
 
     try {
-        await new Promise((resolve, reject) => {
+        const requestId = randomUUID();
+
+        const response = await new Promise((resolve, reject) => {
+            const cleanup = function () {
+                clearTimeout(timeout);
+                ws.off("message", onMessage);
+                ws.off("close", onClose);
+            };
+
+            const onClose = function () {
+                cleanup();
+                reject(new Error("Service disconnected."));
+            };
+
+            const onMessage = function (raw) {
+                let data;
+                try {
+                    data = JSON.parse(raw.toString());
+                } catch {
+                    return;
+                }
+
+                if (data.requestId !== requestId) return;
+                cleanup();
+                resolve(data);
+            };
+
+            const timeout = setTimeout(() => {
+                cleanup();
+                reject(new Error("Service acknowledgement timed out."));
+            }, 5000);
+
+            ws.on("message", onMessage);
+            ws.once("close", onClose);
+
             ws.send(JSON.stringify({
-                type: action
+                type: action,
+                requestId,
+                ...(action === "restart" ? { time, message } : {})
             }), error => {
-                if (error) return reject(error);
-                resolve();
+                if (!error) return;
+                cleanup();
+                reject(error);
             });
         });
 
-        log.event(`Dispatched ${action} to ${name}.`);
+        ws.operationPending = false;
 
-        setTimeout(() => {
-            ws.operationPending = false;
-        }, 30000).unref();
+        if (response.type === "restart-invalid") {
+            return res.status(400).json({
+                error: true,
+                status: 400,
+                title: "Invalid Maintenance",
+                desc: response.value,
+                content: null
+            });
+        }
+
+        log.event(`Acknowledged ${action} by ${name}.`);
 
         return res.status(202).json({
             error: false,
             status: 202,
-            title: "Operation Dispatched",
-            desc: `${action} was dispatched to ${name}.`,
+            title: "Operation Acknowledged",
+            desc: response.type === "restart-schedule"
+                ? `Maintenance scheduled for ${name}.`
+                : `${name}: ${response.value}`,
             content: {
                 name,
-                action
+                action,
+                response: response.type,
+                maintenance: ws.maintenance ?? null
             }
         });
     } catch (error) {
@@ -227,7 +280,7 @@ router.post("/action", express.json(), async (req, res) => {
             error: true,
             status: 502,
             title: "Operation Failed",
-            desc: "Could not dispatch service operation.",
+            desc: "Service operation was not acknowledged; it may still execute.",
             content: null
         });
     }
@@ -235,6 +288,29 @@ router.post("/action", express.json(), async (req, res) => {
 
 module.exports = {
     async execute() {
+        wss.on("connection", ws => {
+            ws.on("message", raw => {
+                let data;
+                try {
+                    data = JSON.parse(raw.toString());
+                } catch {
+                    return;
+                }
+
+                if (data.type === "heartbeat") {
+                    ws.maintenance = data.value?.maintenance ?? null;
+                } else if (data.type === "restart-schedule") {
+                    ws.maintenance = data.value;
+                } else if (data.type === "restart" || data.type === "restart-fail") {
+                    ws.maintenance = { active: true, time: 0, message: [] };
+                } else {
+                    return;
+                }
+
+                serviceEvents.emit("update");
+            });
+        });
+
         app.use("/api/v1/services", router);
     }
 };

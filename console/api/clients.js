@@ -48,14 +48,15 @@ const clientAction = async function (action, target = "all") {
                     memory: "memory"
                 }[action] ?? action;
 
-                if (data.type !== expectedType) return;
+                if (data.type !== expectedType && !(action === "restart" &&
+                    ["restart-schedule", "restart-fail", "restart-invalid"].includes(data.type))) return;
 
                 clearTimeout(timeout);
                 ws.off("message", onMessage);
                 ws.off("close", onClose);
                 resolve({
                     number,
-                    status: data.value,
+                    status: data.type === "restart-schedule" ? "Maintenance scheduled." : data.value,
                     latency: Date.now() - start
                 });
             }
